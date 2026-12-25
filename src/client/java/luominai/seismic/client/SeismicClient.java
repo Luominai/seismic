@@ -1,18 +1,38 @@
 package luominai.seismic.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.NativeImage;
 import luominai.seismic.Seismic;
+import luominai.seismic.client.gui.MapScreen;
 import luominai.seismic.network.ChunkScanC2SPacket;
+import luominai.seismic.storage.ChunkScan;
+import luominai.seismic.storage.MapChunk;
+import luominai.seismic.storage.MapRegion;
+import luominai.seismic.storage.MapStorage;
 import luominai.seismic.network.ChunkScanS2CPacket;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 
 public class SeismicClient implements ClientModInitializer {
     public static final KeyMapping OPEN_MAP = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.skyview.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_M, KeyMapping.Category.MISC));
@@ -22,10 +42,61 @@ public class SeismicClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		// This entrypoint is suitable for setting up client-specific logic, such as rendering.
-        ServerPlayNetworking.registerGlobalReceiver(ChunkScanS2CPacket.ID, SeismicClient::handle);
+        ClientPlayNetworking.registerGlobalReceiver(ChunkScanS2CPacket.ID, SeismicClient::handle);
+        ClientTickEvents.END_CLIENT_TICK.register(SeismicClient::openMap);
+        ClientChunkEvents.CHUNK_LOAD.register(SeismicClient::onChunkLoad);
 	}
 
-    private static void handle(ChunkScanS2CPacket packet, ServerPlayNetworking.Context context) {
+    public static MapStorage getMap(ResourceKey<Level> dim) {
+        return MAPS.computeIfAbsent(dim, key -> new MapStorage());
+    }
 
+    public static void openMap(Minecraft mc) {
+        while (OPEN_MAP.consumeClick()) {
+            mc.setScreenAndShow(new MapScreen());
+        }
+    }
+
+    public static void onChunkLoad(ClientLevel level, LevelChunk chunk) {
+        ChunkPos pos = chunk.getPos();
+        MapStorage map = getMap(level.dimension());
+        // ask the server for info only if we don't already have it client side
+        if (!map.containsChunkPos(pos.x(), pos.z())) {
+            ClientPlayNetworking.send(new ChunkScanC2SPacket(new ArrayList<>(List.of(pos.pack())), level.dimension()));
+        }
+    }
+
+    private static void handle(ChunkScanS2CPacket packet, ClientPlayNetworking.Context context) {
+        MapStorage map = getMap(packet.dim);
+        ChunkPos regionPos = new ChunkPos(packet.scan.pos.getRegionX(), packet.scan.pos.getRegionZ());
+        MapRegion region = map.regions.computeIfAbsent(regionPos, key -> new MapRegion());
+        MapChunk chunk = region.chunks.computeIfAbsent(packet.scan.pos, key -> new MapChunk());
+        chunk.scan = packet.scan;
+    }
+
+    public static int getColorFromHeight(int height, int minY, int maxY, int numColors) {
+        int blocksPerBand = ((maxY - minY) / numColors);
+        int band = (height - minY) / blocksPerBand;
+        int value = (255 / numColors) * band;
+        return ARGB.color(255, value, value, value);
+    }
+
+    public static Identifier bake(ChunkScan scan) {
+        NativeImage pixels = new NativeImage(16, 16, true);
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                int y = scan.getHeightAtColumn(x, z);
+                BlockState block = scan.getBlockState(x, y, z);
+
+                int color = getColorFromHeight(y, scan.minY, scan.maxY, NUM_COLORS);
+                assert pixels != null;
+                pixels.setPixel(x, z, color);
+            }
+        }
+        Identifier location = Identifier.fromNamespaceAndPath(Seismic.MOD_ID, "map/%s.%s".formatted(scan.pos.x(), scan.pos.z()));
+        TextureResources resources = TextureResources.from2dImage(location::toString, pixels);
+        TextureProvider provider = new ExternalTextureProvider(resources);
+        Minecraft.getInstance().getTextureManager().registerProvider(location, provider);
+        return location;
     }
 }

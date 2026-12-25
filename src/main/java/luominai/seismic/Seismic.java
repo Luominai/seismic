@@ -51,7 +51,9 @@ public class Seismic implements ModInitializer {
         ServerLevelEvents.LOAD.register(Seismic::onLevelLoad);
 	}
 
-    public static ChunkScanner getScanner(ResourceKey<Level> dim) { return SCANNERS.computeIfAbsent(dim, key -> new ChunkScanner(server.getLevel(dim)));}
+    public static ChunkScanner getScanner(ResourceKey<Level> dim) {
+        return SCANNERS.computeIfAbsent(dim, key -> new ChunkScanner(server.getLevel(dim)));
+    }
     private static void handle(ChunkScanC2SPacket packet, ServerPlayNetworking.Context context) {
         for (Long packedChunkPos : packet.positions) {
             ChunkScan scan = getScanner(packet.dim).scanChunk(ChunkPos.getX(packedChunkPos), ChunkPos.getZ(packedChunkPos));
@@ -61,7 +63,9 @@ public class Seismic implements ModInitializer {
     }
     private static void onServerStart(MinecraftServer minecraftServer) { server = minecraftServer; }
     private static void onServerStop(MinecraftServer minecraftServer) { server = null; }
-    private static void onLevelLoad(MinecraftServer minecraftServer, ServerLevel level) { getScanner(level.dimension()); }
+    private static void onLevelLoad(MinecraftServer minecraftServer, ServerLevel level) {
+        SCANNERS.computeIfAbsent(level.dimension(), key -> new ChunkScanner(level));
+    }
 	public static Identifier id(String path) {
 		return Identifier.fromNamespaceAndPath(MOD_ID, path);
 	}

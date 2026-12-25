@@ -1,8 +1,6 @@
 package luominai.seismic.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import luominai.seismic.ChunkScanner;
 import luominai.seismic.Seismic;
 import luominai.seismic.network.ChunkScanS2CPacket;
 import luominai.seismic.storage.ChunkScan;
@@ -11,6 +9,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,13 +36,13 @@ public class ScanChunkCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext registryAccess, Commands.CommandSelection environment) {
         dispatcher.register(Commands.literal("scan_chunk")
-                .then(Commands.argument("x1", IntegerArgumentType.integer())
-                        .then(Commands.argument("z1", IntegerArgumentType.integer())
+                .then(Commands.argument("x1", IntegerArgument.integer())
+                        .then(Commands.argument("z1", IntegerArgument.integer())
                                 .executes(context -> {
                                     CompletableFuture.supplyAsync(() -> {
                                         long startTime = System.nanoTime();
-                                        int x = IntegerArgumentType.getInteger(context, "x1");
-                                        int z = IntegerArgumentType.getInteger(context, "z1");
+                                        int x = IntegerArgument.getInteger(context, "x1");
+                                        int z = IntegerArgument.getInteger(context, "z1");
                                         ServerLevel level = context.getSource().getLevel();
                                         run(level, x, z);
                                         long elapsedTime = System.nanoTime() - startTime;
@@ -56,14 +55,14 @@ public class ScanChunkCommand {
                                     });
                                     return 1;
                                 })
-                                .then(Commands.argument("x2", IntegerArgumentType.integer())
-                                        .then(Commands.argument("z2", IntegerArgumentType.integer())
+                                .then(Commands.argument("x2", IntegerArgument.integer())
+                                        .then(Commands.argument("z2", IntegerArgument.integer())
                                                 .executes(context -> {
                                                     long startTime = System.nanoTime();
-                                                    int x1 = IntegerArgumentType.getInteger(context, "x1");
-                                                    int z1 = IntegerArgumentType.getInteger(context, "z1");
-                                                    int x2 = IntegerArgumentType.getInteger(context, "x2");
-                                                    int z2 = IntegerArgumentType.getInteger(context, "z2");
+                                                    int x1 = IntegerArgument.getInteger(context, "x1");
+                                                    int z1 = IntegerArgument.getInteger(context, "z1");
+                                                    int x2 = IntegerArgument.getInteger(context, "x2");
+                                                    int z2 = IntegerArgument.getInteger(context, "z2");
                                                     ServerLevel level = context.getSource().getLevel();
                                                     run(level, x1, z1, x2, z2);
                                                     long elapsedTime = System.nanoTime() - startTime;

@@ -4,6 +4,7 @@ import luominai.seismic.storage.ChunkScan;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -24,7 +25,7 @@ public class ChunkScanner {
         int maxY = SectionPos.sectionToBlockCoord(sectionY);
         int minX = SectionPos.sectionToBlockCoord(chunkX);
         int minZ = SectionPos.sectionToBlockCoord(chunkZ);
-        ChunkScan scan = new ChunkScan();
+        ChunkScan scan = new ChunkScan(new ChunkPos(chunkX, chunkX), chunk.getMinY(), chunk.getMaxY());
 
         for (int x = minX; x < minX + 16; x++) {
             for (int z = minZ; z < minZ + 16; z++) {
@@ -35,7 +36,7 @@ public class ChunkScanner {
                     BlockState block = chunk.getBlockState(pos);
                     // only record changes in block state to save on space
                     if (block == prev) { continue; }
-                    scan.setBlockId(x, y, z, Block.getId(block));
+                    scan.setBlockId(x & 15, y, z & 15, Block.getId(block));
                     prev = block;
                 }
             }
