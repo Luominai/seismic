@@ -7,7 +7,6 @@ import luominai.seismic.storage.ChunkScan;
 import net.fabricmc.api.ModInitializer;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -43,8 +42,8 @@ public class Seismic implements ModInitializer {
 
 		LOGGER.info("Hello Fabric world!");
         CommandRegistrationCallback.EVENT.register(ScanChunkCommand::register);
-        PayloadTypeRegistry.clientboundPlay().register(ChunkScanS2CPacket.ID, ChunkScanS2CPacket.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ChunkScanC2SPacket.ID, ChunkScanC2SPacket.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ChunkScanS2CPacket.ID, ChunkScanS2CPacket.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ChunkScanC2SPacket.ID, ChunkScanC2SPacket.STREAM_CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ChunkScanC2SPacket.ID, Seismic::handle);
         ServerLifecycleEvents.SERVER_STARTED.register(Seismic::onServerStart);
         ServerLifecycleEvents.SERVER_STOPPED.register(Seismic::onServerStop);

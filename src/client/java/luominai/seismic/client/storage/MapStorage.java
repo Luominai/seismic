@@ -1,20 +1,21 @@
-package luominai.seismic.storage;
+package luominai.seismic.client.storage;
 
+import luominai.seismic.storage.Landmark;
 import net.minecraft.world.level.ChunkPos;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.function.Function;
 
-public class MapStorage {
-    public HashMap<ChunkPos, MapRegion> regions = new HashMap<>();
+public class MapStorage extends HashMap<ChunkPos, MapRegion> {
     public List<Landmark> landmarks = new ArrayList<>();
 
     public boolean containsPos(int blockX, int blockZ) {
         ChunkPos regionPos = new ChunkPos(blockX >> 9, blockZ >> 9);
         ChunkPos chunkPos = new ChunkPos(blockX >> 4, blockZ >> 4);
-        return regions.containsKey(regionPos) &&
-                regions.get(regionPos).chunks.containsKey(chunkPos);
+        return this.containsKey(regionPos) &&
+                this.get(regionPos).containsKey(chunkPos);
     }
 
     public boolean containsChunkPos(int chunkX, int chunkZ) {
@@ -24,7 +25,7 @@ public class MapStorage {
     public MapChunk getChunkAtBlock(int blockX, int blockZ) {
         ChunkPos regionPos = new ChunkPos(blockX >> 9, blockZ >> 9);
         ChunkPos chunkPos = new ChunkPos(blockX >> 4, blockZ >> 4);
-        return regions.get(regionPos).chunks.get(chunkPos);
+        return this.get(regionPos).get(chunkPos);
     }
 
     public int getHeightAtBlock(int blockX, int blockZ) {
@@ -33,6 +34,6 @@ public class MapStorage {
 
     public int getHeightAtBlock(int blockX, int blockZ, int ceil) {
         MapChunk chunk = getChunkAtBlock(blockX, blockZ);
-        return chunk.scan.getHeightAtColumn(blockX, blockZ, ceil);
+        return chunk.scan.getHeightAtColumn(Math.floorMod(blockX, 16), Math.floorMod(blockZ, 16), ceil);
     }
 }

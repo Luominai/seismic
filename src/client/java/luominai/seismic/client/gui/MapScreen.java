@@ -3,7 +3,7 @@ package luominai.seismic.client.gui;
 import com.mojang.blaze3d.platform.InputConstants;
 import luominai.seismic.client.SeismicClient;
 import luominai.seismic.storage.Landmark;
-import luominai.seismic.storage.MapStorage;
+import luominai.seismic.client.storage.MapStorage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
@@ -49,7 +49,7 @@ public class MapScreen extends Screen {
         drawMap(guiGraphics);
         drawPlayer(guiGraphics);
         drawLandmarks(guiGraphics);
-//        drawCoordinates(guiGraphics);
+        drawCoordinates(guiGraphics);
     }
 
     public void drawMap(GuiGraphicsExtractor guiGraphics) {
@@ -61,21 +61,16 @@ public class MapScreen extends Screen {
         // we scale the map inversely according to our resolution. scale affects the world grid so this must be applied before any world grid translations
         guiGraphics.pose().scale((float) (1 / blocksPerPixel), (float) (1 / blocksPerPixel));
         // draw texture
-        map.regions.forEach(((pos, region) -> {
-            region.chunks.forEach((cPos, chunk) -> {
-                if (chunk.texture == null) {
-                    chunk.texture = SeismicClient.bake(chunk.scan);
-                }
-                guiGraphics.blit(
-                        GuiPipeline.TEXTURED,
-                        chunk.texture,
-                        cPos.getMinBlockX(), cPos.getMinBlockZ(),
-                        0, 0,
-                        16, 16,
-                        16, 16
-                );
-            });
-        }));
+        map.forEach((rPos, region) -> {
+            guiGraphics.blit(
+                    GuiPipeline.TEXTURED,
+                    region.textureLocation,
+                    rPos.x() << 9, rPos.z() << 9,
+                    0, 0,
+                    512, 512,
+                    512, 512
+            );
+        });
         guiGraphics.pose().popMatrix();
     }
     public void drawPlayer(GuiGraphicsExtractor guiGraphics) {
@@ -87,16 +82,16 @@ public class MapScreen extends Screen {
         guiGraphics.pose().translate((float) (-cameraWorldX / blocksPerPixel), (float) (-cameraWorldZ / blocksPerPixel));
         guiGraphics.pose().translate((float) (player.getX() / blocksPerPixel), (float) (player.getZ() / blocksPerPixel));
         // rotate player
-        guiGraphics.pose().rotateLocal((float) Math.toRadians(playerRotation));
+        guiGraphics.pose().rotate((float) Math.toRadians(180 + playerRotation));
         // center the player icon. i assume blit / drawTexture has its origin at the top left
-        guiGraphics.pose().translate(-2.5f, -3.5f);
+        guiGraphics.pose().translate(-2.5f, -4);
         // copied these numbers from Hoofprint
         guiGraphics.blit(
                 GuiPipeline.TEXTURED,
                 Identifier.parse("textures/map/decorations/player.png"),
                 0, 0,
                 2, 0,
-                5, 7,
+                5, 8,
                 8, 8
         );
         guiGraphics.pose().popMatrix();

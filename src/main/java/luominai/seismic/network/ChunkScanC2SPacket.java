@@ -15,7 +15,7 @@ import java.util.List;
 public class ChunkScanC2SPacket implements CustomPacketPayload {
     public static final Identifier CHUNK_SCAN_C2S_PACKET = Identifier.fromNamespaceAndPath(Seismic.MOD_ID, "chunk_scan_c2s");
     public static final CustomPacketPayload.Type<ChunkScanC2SPacket> ID = new CustomPacketPayload.Type<>(CHUNK_SCAN_C2S_PACKET);
-    public static final StreamCodec<ByteBuf, ChunkScanC2SPacket> CODEC = StreamCodec.of(ChunkScanC2SPacket::encode, ChunkScanC2SPacket::decode);
+    public static final StreamCodec<ByteBuf, ChunkScanC2SPacket> STREAM_CODEC = StreamCodec.of(ChunkScanC2SPacket::encode, ChunkScanC2SPacket::decode);
     public List<Long> positions;
     public ResourceKey<Level> dim;
 

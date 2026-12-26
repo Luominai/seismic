@@ -2,13 +2,15 @@ package luominai.seismic.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import luominai.seismic.Seismic;
 import luominai.seismic.client.gui.MapScreen;
 import luominai.seismic.network.ChunkScanC2SPacket;
 import luominai.seismic.storage.ChunkScan;
-import luominai.seismic.storage.MapChunk;
-import luominai.seismic.storage.MapRegion;
-import luominai.seismic.storage.MapStorage;
+import luominai.seismic.client.storage.MapChunk;
+import luominai.seismic.client.storage.MapRegion;
+import luominai.seismic.client.storage.MapStorage;
 import luominai.seismic.network.ChunkScanS2CPacket;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
@@ -39,6 +41,7 @@ public class SeismicClient implements ClientModInitializer {
     public static final HashMap<ResourceKey<Level>, MapStorage> MAPS = new HashMap<>();
     public static Path saveFolder = null;
     public static int NUM_COLORS = 16;
+
 	@Override
 	public void onInitializeClient() {
 		// This entrypoint is suitable for setting up client-specific logic, such as rendering.
@@ -69,9 +72,10 @@ public class SeismicClient implements ClientModInitializer {
     private static void handle(ChunkScanS2CPacket packet, ClientPlayNetworking.Context context) {
         MapStorage map = getMap(packet.dim);
         ChunkPos regionPos = new ChunkPos(packet.scan.pos.getRegionX(), packet.scan.pos.getRegionZ());
-        MapRegion region = map.regions.computeIfAbsent(regionPos, key -> new MapRegion());
-        MapChunk chunk = region.chunks.computeIfAbsent(packet.scan.pos, key -> new MapChunk());
+        MapRegion region = map.computeIfAbsent(regionPos, MapRegion::new);
+        MapChunk chunk = region.computeIfAbsent(packet.scan.pos, MapChunk::new);
         chunk.scan = packet.scan;
+        bake(region.textureResources.texture(), packet.scan);
     }
 
     public static int getColorFromHeight(int height, int minY, int maxY, int numColors) {
@@ -81,22 +85,25 @@ public class SeismicClient implements ClientModInitializer {
         return ARGB.color(255, value, value, value);
     }
 
-    public static Identifier bake(ChunkScan scan) {
+    public static void bake(GpuTexture atlus, ChunkScan scan) {
         NativeImage pixels = new NativeImage(16, 16, true);
+
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 int y = scan.getHeightAtColumn(x, z);
+                if (y == Integer.MIN_VALUE) {
+                    continue;
+                }
                 BlockState block = scan.getBlockState(x, y, z);
-
                 int color = getColorFromHeight(y, scan.minY, scan.maxY, NUM_COLORS);
-                assert pixels != null;
                 pixels.setPixel(x, z, color);
             }
         }
-        Identifier location = Identifier.fromNamespaceAndPath(Seismic.MOD_ID, "map/%s.%s".formatted(scan.pos.x(), scan.pos.z()));
-        TextureResources resources = TextureResources.from2dImage(location::toString, pixels);
-        TextureProvider provider = new ExternalTextureProvider(resources);
-        Minecraft.getInstance().getTextureManager().registerProvider(location, provider);
-        return location;
+        RenderSystem.getDevice().createCommandEncoder().writeToTexture(
+                atlus, pixels.getPixelBytes(),
+                0, 0,
+                scan.pos.getRegionLocalX() << 4, scan.pos.getRegionLocalZ() << 4,
+                16, 16
+        );
     }
 }

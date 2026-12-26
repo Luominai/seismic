@@ -6,6 +6,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -25,18 +26,19 @@ public class ChunkScanner {
         int maxY = SectionPos.sectionToBlockCoord(sectionY);
         int minX = SectionPos.sectionToBlockCoord(chunkX);
         int minZ = SectionPos.sectionToBlockCoord(chunkZ);
-        ChunkScan scan = new ChunkScan(new ChunkPos(chunkX, chunkX), chunk.getMinY(), chunk.getMaxY());
+        ChunkScan scan = new ChunkScan(new ChunkPos(chunkX, chunkZ), chunk.getMinY(), chunk.getMaxY());
 
         for (int x = minX; x < minX + 16; x++) {
             for (int z = minZ; z < minZ + 16; z++) {
-                BlockState prev = null;
+                BlockState prev = Blocks.AIR.defaultBlockState();
 
                 for(int y = maxY; y >= chunk.getMinY(); y--) {
                     BlockPos pos = new BlockPos(x, y, z);
                     BlockState block = chunk.getBlockState(pos);
-                    // only record changes in block state to save on space
-                    if (block == prev) { continue; }
-                    scan.setBlockId(x & 15, y, z & 15, Block.getId(block));
+                    // only record changes between non-solid and solid blocks
+                    if (!block.getCollisionShape(level, pos).isEmpty() && prev.getCollisionShape(level, pos).isEmpty()) {
+                        scan.setBlock(Math.floorMod(x, 16), y, Math.floorMod(z, 16), block);
+                    }
                     prev = block;
                 }
             }
