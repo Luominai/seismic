@@ -1,6 +1,9 @@
 package luominai.seismic.storage;
 
 import io.netty.buffer.ByteBuf;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.level.block.Block;
@@ -23,6 +26,18 @@ public class Floor {
         return new Floor(
                 ByteBufCodecs.VAR_INT.decode(buf),
                 Block.stateById(ByteBufCodecs.VAR_INT.decode(buf))
+        );
+    }
+    public static CompoundTag toNbt(Floor floor) {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("height", floor.height);
+        tag.putInt("block", Block.getId(floor.block));
+        return tag;
+    }
+    public static Floor fromNbt(CompoundTag tag) {
+        return new Floor(
+                tag.getIntOr("height", Integer.MIN_VALUE),
+                Block.stateById(tag.getIntOr("block", 0))
         );
     }
 }

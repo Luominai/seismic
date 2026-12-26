@@ -16,13 +16,14 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.texture.ExternalTextureProvider;
-import net.minecraft.client.renderer.texture.TextureProvider;
-import net.minecraft.client.renderer.texture.TextureResources;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.ARGB;
@@ -30,7 +31,10 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.storage.LevelResource;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,8 +43,8 @@ import java.util.List;
 public class SeismicClient implements ClientModInitializer {
     public static final KeyMapping OPEN_MAP = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.skyview.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_M, KeyMapping.Category.MISC));
     public static final HashMap<ResourceKey<Level>, MapStorage> MAPS = new HashMap<>();
-    public static Path saveFolder = null;
-    public static int NUM_COLORS = 16;
+    public static Path saveFolderRoot = null;
+    public static int numColors = 16;
 
 	@Override
 	public void onInitializeClient() {
@@ -48,15 +52,28 @@ public class SeismicClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(ChunkScanS2CPacket.ID, SeismicClient::handle);
         ClientTickEvents.END_CLIENT_TICK.register(SeismicClient::openMap);
         ClientChunkEvents.CHUNK_LOAD.register(SeismicClient::onChunkLoad);
+        ClientPlayConnectionEvents.JOIN.register(SeismicClient::onJoin);
 	}
 
-    public static MapStorage getMap(ResourceKey<Level> dim) {
-        return MAPS.computeIfAbsent(dim, key -> new MapStorage());
-    }
+    public static void onJoin(ClientPacketListener clientPacketListener, PacketSender packetSender, Minecraft minecraft) {
+        // get the root folder. for integrated servers, we get the path to the world instance instead
+        saveFolderRoot = minecraft.isLocalServer() ?
+                minecraft.getSingleplayerServer().getWorldPath(LevelResource.ROOT) :
+                minecraft.gameDirectory.toPath();
 
-    public static void openMap(Minecraft mc) {
-        while (OPEN_MAP.consumeClick()) {
-            mc.setScreenAndShow(new MapScreen());
+        try {
+            Path skyviewDir = saveFolderRoot.resolve(Seismic.MOD_ID);
+            Files.createDirectories(skyviewDir);
+            for (Path dimDir : Files.list(skyviewDir).toList()) {
+                String dimDirName = dimDir.getFileName().toString();
+                ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimDirName));
+
+                // iterate over the .dat files inside
+                MapStorage map = MapStorage.loadFromFolder(dimDir);
+                MAPS.put(dim, map);
+            }
+        } catch (IOException e) {
+            throw new RuntimeException(e);
         }
     }
 
@@ -95,7 +112,7 @@ public class SeismicClient implements ClientModInitializer {
                     continue;
                 }
                 BlockState block = scan.getBlockState(x, y, z);
-                int color = getColorFromHeight(y, scan.minY, scan.maxY, NUM_COLORS);
+                int color = getColorFromHeight(y, scan.minY, scan.maxY, numColors);
                 pixels.setPixel(x, z, color);
             }
         }
@@ -105,5 +122,15 @@ public class SeismicClient implements ClientModInitializer {
                 scan.pos.getRegionLocalX() << 4, scan.pos.getRegionLocalZ() << 4,
                 16, 16
         );
+    }
+
+    public static MapStorage getMap(ResourceKey<Level> dim) {
+        return MAPS.computeIfAbsent(dim, key -> new MapStorage());
+    }
+
+    public static void openMap(Minecraft mc) {
+        while (OPEN_MAP.consumeClick()) {
+            mc.setScreenAndShow(new MapScreen());
+        }
     }
 }

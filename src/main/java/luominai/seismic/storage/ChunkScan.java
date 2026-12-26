@@ -1,10 +1,11 @@
 package luominai.seismic.storage;
 
 import io.netty.buffer.ByteBuf;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -81,6 +82,42 @@ public class ChunkScan {
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 scan.setColumn(x, z, Floor.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf));
+            }
+        }
+        return scan;
+    }
+    public static CompoundTag toNbt(ChunkScan scan) {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("x", scan.pos.x());
+        tag.putInt("z", scan.pos.z());
+        tag.putInt("minY", scan.minY);
+        tag.putInt("maxY", scan.maxY);
+        tag.putInt("status", scan.status.getIndex());
+
+        ListTag colList = new ListTag();
+        for (List<Floor> col : scan.columns) {
+            ListTag floors = new ListTag();
+            for (Floor floor : col) {
+                floors.add(Floor.toNbt(floor));
+            }
+            colList.add(floors);
+        }
+        tag.put("columns", colList);
+        return tag;
+    }
+    public static ChunkScan fromNbt(CompoundTag tag) {
+        ChunkScan scan = new ChunkScan(
+                new ChunkPos(tag.getIntOr("x", 0), tag.getIntOr("z", 0)),
+                tag.getIntOr("minY", -64),
+                tag.getIntOr("maxY", 319),
+                ChunkStatus.getStatusList().get(tag.getIntOr("status", 0))
+        );
+        ListTag columns = tag.getListOrEmpty("columns");
+        for (int i = 0; i < columns.size(); i++) {
+            ListTag floors = columns.getListOrEmpty(i);
+            for (int j = 0; j < floors.size(); j++) {
+                CompoundTag floor = floors.getCompoundOrEmpty(i);
+                scan.columns.get(i).add(Floor.fromNbt(floor));
             }
         }
         return scan;

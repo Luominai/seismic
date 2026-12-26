@@ -1,8 +1,14 @@
 package luominai.seismic.client.storage;
 
 import luominai.seismic.storage.Landmark;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.level.ChunkPos;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -35,5 +41,36 @@ public class MapStorage extends HashMap<ChunkPos, MapRegion> {
     public int getHeightAtBlock(int blockX, int blockZ, int ceil) {
         MapChunk chunk = getChunkAtBlock(blockX, blockZ);
         return chunk.scan.getHeightAtColumn(Math.floorMod(blockX, 16), Math.floorMod(blockZ, 16), ceil);
+    }
+
+    public static void saveToFolder(MapStorage map, Path dir) {
+        map.forEach((pos, region) -> {
+            try {
+                NbtIo.writeCompressed(
+                        MapRegion.toNbt(region),
+                        dir.resolve("r.%s.%s.dat".formatted(region.pos.x(), region.pos.z()))
+                );
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    public static MapStorage loadFromFolder(Path dir) {
+        MapStorage map = new MapStorage();
+        try {
+            Files.list(dir).forEach(file -> {
+                try {
+                    CompoundTag nbt = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+                    MapRegion region = MapRegion.fromNbt(nbt);
+                    map.put(region.pos, region);
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+        return map;
     }
 }
