@@ -18,6 +18,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,6 +30,8 @@ public class Seismic implements ModInitializer {
 	public static final String MOD_ID = "seismic";
     public static final Map<ResourceKey<Level>, ChunkScanner> SCANNERS = new HashMap<>();
     public static MinecraftServer server = null;
+    public static HashMap<ChunkPos, ChunkScan> TERRAIN_SCANS = new HashMap<>();
+    public static HashMap<ChunkPos, ChunkScan> FULL_SCANS = new HashMap<>();
 
 	// This logger is used to write text to the console and the log file.
 	// It is considered best practice to use your mod id as the logger's name.
@@ -55,7 +59,13 @@ public class Seismic implements ModInitializer {
     }
     private static void handle(ChunkScanC2SPacket packet, ServerPlayNetworking.Context context) {
         for (Long packedChunkPos : packet.positions) {
-            ChunkScan scan = getScanner(packet.dim).scanChunk(ChunkPos.getX(packedChunkPos), ChunkPos.getZ(packedChunkPos));
+            ChunkPos pos = ChunkPos.unpack(packedChunkPos);
+            // I tried this with computeIfAbsent, but it sometimes gave ConcurrentModificationException
+            // my guess is that as while the mapping function is computed, it's possible for new chunks to be
+            // added by the mixin, since chunk generation occurs asynchronously
+            ChunkScan scan = TERRAIN_SCANS.containsKey(pos) ?
+                    TERRAIN_SCANS.get(pos) :
+                    getScanner(packet.dim).scanChunk(pos.x(), pos.z());
             ChunkScanS2CPacket response = new ChunkScanS2CPacket(scan, packet.dim);
             ServerPlayNetworking.send(context.player(), response);
         }

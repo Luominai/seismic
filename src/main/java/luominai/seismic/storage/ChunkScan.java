@@ -7,6 +7,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,8 +19,9 @@ public class ChunkScan {
     public int minY;
     public int maxY;
     public int height;
+    public ChunkStatus status;
 
-    public ChunkScan(ChunkPos pos, int minY, int maxY) {
+    public ChunkScan(ChunkPos pos, int minY, int maxY, ChunkStatus status) {
         for (int i = 0; i < 256; i++) {
             columns.add(new ArrayList<>());
         }
@@ -27,6 +29,7 @@ public class ChunkScan {
         this.minY = minY;
         this.maxY = maxY;
         this.height = maxY - minY + 1;
+        this.status = status;
     }
 
     public int getHeightAtColumn(int x, int z) { return getHeightAtColumn(x, z, Integer.MAX_VALUE); }
@@ -61,6 +64,7 @@ public class ChunkScan {
         ByteBufCodecs.VAR_LONG.encode(buf, scan.pos.pack());
         ByteBufCodecs.VAR_INT.encode(buf, scan.minY);
         ByteBufCodecs.VAR_INT.encode(buf, scan.maxY);
+        ByteBufCodecs.VAR_INT.encode(buf, scan.status.getIndex());
         for (List<Floor> column : scan.columns) {
             Floor.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buf, column);
         }
@@ -70,7 +74,9 @@ public class ChunkScan {
         ChunkScan scan = new ChunkScan(
                 ChunkPos.unpack(ByteBufCodecs.VAR_LONG.decode(buf)),
                 ByteBufCodecs.VAR_INT.decode(buf),
-                ByteBufCodecs.VAR_INT.decode(buf)
+                ByteBufCodecs.VAR_INT.decode(buf),
+                ChunkStatus.getStatusList().get(ByteBufCodecs.VAR_INT.decode(buf))
+
         );
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
