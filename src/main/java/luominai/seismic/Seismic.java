@@ -71,7 +71,10 @@ public class Seismic implements ModInitializer {
         }
     }
     private static void onServerStart(MinecraftServer minecraftServer) { server = minecraftServer; }
-    private static void onServerStop(MinecraftServer minecraftServer) { server = null; }
+    private static void onServerStop(MinecraftServer minecraftServer) {
+        server = null;
+        TERRAIN_SCANS.clear();
+    }
     private static void onLevelLoad(MinecraftServer minecraftServer, ServerLevel level) {
         SCANNERS.computeIfAbsent(level.dimension(), key -> new ChunkScanner(level));
     }
