@@ -27,8 +27,8 @@ public class ScanChunkCommand {
     }
 
     public static void run(ServerLevel level, int x1, int z1, int x2, int z2) {
-        for (int x = Math.min(x1, x2); x < Math.max(x1, x2); x++) {
-            for (int z = Math.min(z1, z2); z < Math.max(z1, z2); z++) {
+        for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
+            for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) {
                 run(level, x, z);
             }
         }

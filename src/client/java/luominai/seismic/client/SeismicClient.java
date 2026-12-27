@@ -2,7 +2,6 @@ package luominai.seismic.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import luominai.seismic.Seismic;
 import luominai.seismic.client.gui.MapScreen;
@@ -34,6 +33,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.LevelResource;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,6 +41,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 public class SeismicClient implements ClientModInitializer {
     public static final KeyMapping OPEN_MAP = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.skyview.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_M, KeyMapping.Category.MISC));
@@ -145,7 +146,7 @@ public class SeismicClient implements ClientModInitializer {
         return ARGB.color(255, value, value, value);
     }
 
-    public static NativeImage bake(GpuTexture atlus, MapChunk chunk, ResourceKey<Level> dim) {
+    public static void bake(GpuTexture atlus, MapChunk chunk, ResourceKey<Level> dim) {
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 int y = chunk.scan.getHeightAtColumn(x, z);
@@ -159,7 +160,6 @@ public class SeismicClient implements ClientModInitializer {
             }
         }
         drawBordersAndUpload(atlus, chunk.scan, dim);
-        return chunk.pixels;
     }
 
     public static void drawBordersAndUpload(GpuTexture atlus, ChunkScan scan, ResourceKey<Level> dim) {
@@ -172,9 +172,9 @@ public class SeismicClient implements ClientModInitializer {
         int fallbackColor = ARGB.color(255, 255, 0 ,0);
         for (x = 0; x < 16; x++) {
             for (z = 0; z < 17; z++) {
-                int col = ARGB.fromABGR(getPixelWithNeighbors(x, z, fallbackColor, center, north, east, south, west));
-                int northCol = ARGB.fromABGR(getPixelWithNeighbors(x, z - 1, fallbackColor, center, north, east, south, west));
-                if (ARGB.red(col) == fallbackColor || northCol == fallbackColor) { continue; }
+                int col = getPixelWithNeighbors(x, z, fallbackColor, center, north, east, south, west);
+                int northCol = getPixelWithNeighbors(x, z - 1, fallbackColor, center, north, east, south, west);
+                if (col == fallbackColor || northCol == fallbackColor) { continue; }
                 if (col == borderColor || northCol == borderColor) { continue; }
                 if (ARGB.blue(col) > ARGB.blue(northCol)) {
                     setPixelWithNeighbors(x, z - 1, borderColor, center, north, east, south, west);
@@ -182,18 +182,36 @@ public class SeismicClient implements ClientModInitializer {
                 if (ARGB.blue(col) < ARGB.blue(northCol)) {
                     setPixelWithNeighbors(x, z, borderColor, center, north, east, south, west);
                 }
+                // water transition: non-water -> water
+                if (ARGB.blue(col) == ARGB.blue(northCol) && ARGB.red(col) < ARGB.red(northCol)) {
+                    setPixelWithNeighbors(x, z - 1, borderColor, center, north, east, south, west);
+                }
+                // water transition: water -> non-water
+                if (ARGB.blue(col) == ARGB.blue(northCol) && ARGB.red(col) > ARGB.red(northCol)) {
+                    setPixelWithNeighbors(x, z, borderColor, center, north, east, south, west);
+                }
             }
         }
         for (z = 0; z < 16; z++) {
             for (x = 0; x < 17; x++) {
-                int col = ARGB.fromABGR(getPixelWithNeighbors(x, z, fallbackColor, center, north, east, south, west));
-                int westCol = ARGB.fromABGR(getPixelWithNeighbors(x - 1, z, fallbackColor, center, north, east, south, west));
-                if (ARGB.red(col) == fallbackColor || westCol == fallbackColor) { continue; }
+                int col = getPixelWithNeighbors(x, z, fallbackColor, center, north, east, south, west);
+                int westCol = getPixelWithNeighbors(x - 1, z, fallbackColor, center, north, east, south, west);
+                if (col == fallbackColor || westCol == fallbackColor) { continue; }
                 if (col == borderColor || westCol == borderColor) { continue; }
+                // height transition: low -> high
                 if (ARGB.blue(col) > ARGB.blue(westCol)) {
                     setPixelWithNeighbors(x - 1, z, borderColor, center, north, east, south, west);
                 }
+                // height transition: high -> low
                 if (ARGB.blue(col) < ARGB.blue(westCol)) {
+                    setPixelWithNeighbors(x, z, borderColor, center, north, east, south, west);
+                }
+                // water transition: non-water -> water
+                if (ARGB.blue(col) == ARGB.blue(westCol) && ARGB.red(col) < ARGB.red(westCol)) {
+                    setPixelWithNeighbors(x - 1, z, borderColor, center, north, east, south, west);
+                }
+                // water transition: water -> non-water
+                if (ARGB.blue(col) == ARGB.blue(westCol) && ARGB.red(col) > ARGB.red(westCol)) {
                     setPixelWithNeighbors(x, z, borderColor, center, north, east, south, west);
                 }
             }
@@ -247,6 +265,17 @@ public class SeismicClient implements ClientModInitializer {
             south.isDirty = true;
         }
         else { center.pixels.setPixel(x, z, color); }
+    }
+
+    public static BufferedImage toBufferedImage(NativeImage image) {
+        BufferedImage buffered = new BufferedImage(image.getWidth(), image.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (int x = 0; x < image.getWidth(); x++) {
+            for (int z = 0; z < image.getHeight(); z++) {
+                int argb = ARGB.fromABGR(image.getPixel(x, z));
+                buffered.setRGB(x, z, argb);
+            }
+        }
+        return buffered;
     }
 
     public static MapStorage getMap(ResourceKey<Level> dim) {
