@@ -36,6 +36,12 @@ public class MapStorage extends HashMap<ChunkPos, MapRegion> {
         return this.get(regionPos).get(chunkPos);
     }
 
+    public MapChunk getChunk(int chunkX, int chunkZ) {
+        if (!containsChunkPos(chunkX, chunkZ)) { return null; }
+        ChunkPos regionPos = new ChunkPos(chunkX >> 5, chunkZ >> 5);
+        return this.get(regionPos).get(new ChunkPos(chunkX, chunkZ));
+    }
+
     public int getHeightAtBlock(int blockX, int blockZ) {
         return getHeightAtBlock(blockX, blockZ, Integer.MAX_VALUE);
     }

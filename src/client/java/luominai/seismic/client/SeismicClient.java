@@ -29,6 +29,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.LevelResource;
@@ -46,6 +47,8 @@ public class SeismicClient implements ClientModInitializer {
     public static final HashMap<ResourceKey<Level>, MapStorage> MAPS = new HashMap<>();
     public static Path saveFolderRoot = null;
     public static int numColors = 16;
+    public static int valueFloor = 32;
+    public static int valueCeil = 223;
     public static Minecraft server;
 
 	@Override
@@ -95,7 +98,7 @@ public class SeismicClient implements ClientModInitializer {
                 MAPS.put(dim, map);
                 map.forEach((rPos, mapRegion) -> {
                     mapRegion.forEach(((cPos, mapChunk) -> {
-                        bake(mapRegion.textureResources.texture(), mapChunk.scan);
+                        bake(mapRegion.textureResources.texture(), mapChunk, dim);
                     }));
                 });
             }
@@ -119,10 +122,10 @@ public class SeismicClient implements ClientModInitializer {
         MapRegion region = map.computeIfAbsent(regionPos, MapRegion::new);
         MapChunk chunk = region.computeIfAbsent(packet.scan.pos, MapChunk::new);
         chunk.scan = packet.scan;
-        bake(region.textureResources.texture(), packet.scan);
+        bake(region.textureResources.texture(), chunk, packet.dim);
     }
 
-    public static int getValueFromHeightAndBlock(int height, BlockState block, int minY, int maxY, int numColors) {
+    public static int getValueFromHeightAndBlock(int height, BlockState block, int minY, int maxY) {
         int blocksPerBand = ((maxY - minY) / numColors);
         int band = (height - minY) / blocksPerBand + 4;
         int value = (255 / numColors) * band;
@@ -132,26 +135,118 @@ public class SeismicClient implements ClientModInitializer {
         return colorWithAlpha;
     }
 
-    public static void bake(GpuTexture atlus, ChunkScan scan) {
-        NativeImage pixels = new NativeImage(16, 16, true);
+    public static int getValueFromHeight(int height, BlockState block, int minY, int maxY) {
+        int blocksPerBand = ((maxY - minY) / numColors);
+        int band = (height - minY) / blocksPerBand + 4;
+        int value = valueFloor + ((valueCeil - valueFloor) / numColors * band);
+        if (block == Blocks.WATER.defaultBlockState()) {
+            return ARGB.color(255, value / 2, value / 2, value);
+        }
+        return ARGB.color(255, value, value, value);
+    }
 
+    public static NativeImage bake(GpuTexture atlus, MapChunk chunk, ResourceKey<Level> dim) {
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                int y = scan.getHeightAtColumn(x, z);
+                int y = chunk.scan.getHeightAtColumn(x, z);
                 if (y == Integer.MIN_VALUE) {
                     continue;
                 }
-                BlockState block = scan.getBlockState(x, y, z);
-                int color = getValueFromHeightAndBlock(y, block, scan.minY, scan.maxY, numColors);
-                pixels.setPixel(x, z, color);
+                BlockState block = chunk.scan.getBlockState(x, y, z);
+//                int color = getValueFromHeightAndBlock(y, block, scan.minY, scan.maxY);
+                int color = getValueFromHeight(y, block, chunk.scan.minY, chunk.scan.maxY);
+                chunk.pixels.setPixel(x, z, color);
             }
         }
-        RenderSystem.getDevice().createCommandEncoder().writeToTexture(
-                atlus, pixels.getPixelBytes(),
-                0, 0,
-                scan.pos.getRegionLocalX() << 4, scan.pos.getRegionLocalZ() << 4,
-                16, 16
-        );
+        drawBordersAndUpload(atlus, chunk.scan, dim);
+        return chunk.pixels;
+    }
+
+    public static void drawBordersAndUpload(GpuTexture atlus, ChunkScan scan, ResourceKey<Level> dim) {
+        int x = scan.pos.x();
+        int z = scan.pos.z();
+        MapStorage map = getMap(dim);
+        MapChunk north = map.getChunk(x, z - 1), east = map.getChunk(x + 1, z), south = map.getChunk(x, z + 1), west = map.getChunk(x - 1, z);
+        MapChunk center = map.getChunk(x, z);
+        int borderColor = ARGB.color(255, 255, 255, 255);
+        int fallbackColor = ARGB.color(255, 255, 0 ,0);
+        for (x = 0; x < 16; x++) {
+            for (z = 0; z < 17; z++) {
+                int col = ARGB.fromABGR(getPixelWithNeighbors(x, z, fallbackColor, center, north, east, south, west));
+                int northCol = ARGB.fromABGR(getPixelWithNeighbors(x, z - 1, fallbackColor, center, north, east, south, west));
+                if (ARGB.red(col) == fallbackColor || northCol == fallbackColor) { continue; }
+                if (col == borderColor || northCol == borderColor) { continue; }
+                if (ARGB.blue(col) > ARGB.blue(northCol)) {
+                    setPixelWithNeighbors(x, z - 1, borderColor, center, north, east, south, west);
+                }
+                if (ARGB.blue(col) < ARGB.blue(northCol)) {
+                    setPixelWithNeighbors(x, z, borderColor, center, north, east, south, west);
+                }
+            }
+        }
+        for (z = 0; z < 16; z++) {
+            for (x = 0; x < 17; x++) {
+                int col = ARGB.fromABGR(getPixelWithNeighbors(x, z, fallbackColor, center, north, east, south, west));
+                int westCol = ARGB.fromABGR(getPixelWithNeighbors(x - 1, z, fallbackColor, center, north, east, south, west));
+                if (ARGB.red(col) == fallbackColor || westCol == fallbackColor) { continue; }
+                if (col == borderColor || westCol == borderColor) { continue; }
+                if (ARGB.blue(col) > ARGB.blue(westCol)) {
+                    setPixelWithNeighbors(x - 1, z, borderColor, center, north, east, south, west);
+                }
+                if (ARGB.blue(col) < ARGB.blue(westCol)) {
+                    setPixelWithNeighbors(x, z, borderColor, center, north, east, south, west);
+                }
+            }
+        }
+        center.uploadImage(atlus);
+        if (north != null && north.isDirty) { north.uploadImage(atlus); }
+        if (east != null && east.isDirty) { east.uploadImage(atlus); }
+        if (south != null && south.isDirty) { south.uploadImage(atlus); }
+        if (west != null && west.isDirty) { west.uploadImage(atlus); }
+    }
+
+    public static int getPixelWithNeighbors(int x, int z, int fallbackColor, MapChunk center, MapChunk north, MapChunk east, MapChunk south, MapChunk west) {
+        if (x < 0) {
+            if (west == null) { return fallbackColor; }
+            return west.pixels.getPixel(16 + x, z);
+        }
+        if (x > 15) {
+            if (east == null) { return fallbackColor; }
+            return east.pixels.getPixel(x - 16, z);
+        }
+        if (z < 0) {
+            if (north == null) { return fallbackColor; }
+            return north.pixels.getPixel(x, 16 + z);
+        }
+        if (z > 15) {
+            if (south == null) { return fallbackColor; }
+            return south.pixels.getPixel(x, z - 16);
+        }
+        return center.pixels.getPixel(x, z);
+    }
+
+    public static void setPixelWithNeighbors(int x, int z, int color, MapChunk center, MapChunk north, MapChunk east, MapChunk south, MapChunk west) {
+        if (x < 0) {
+            if (west == null) { return; }
+            west.pixels.setPixel(16 + x, z, color);
+            west.isDirty = true;
+        }
+        else if (x > 15) {
+            if (east == null) { return; }
+            east.pixels.setPixel(x - 16, z, color);
+            east.isDirty = true;
+        }
+        else if (z < 0) {
+            if (north == null) { return; }
+            north.pixels.setPixel(x, 16 + z, color);
+            north.isDirty = true;
+        }
+        else if (z > 15) {
+            if (south == null) { return; }
+            south.pixels.setPixel(x, z - 16, color);
+            south.isDirty = true;
+        }
+        else { center.pixels.setPixel(x, z, color); }
     }
 
     public static MapStorage getMap(ResourceKey<Level> dim) {

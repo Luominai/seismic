@@ -1,12 +1,14 @@
 package luominai.seismic.client.storage;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import luominai.seismic.storage.ChunkScan;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 
 public class MapChunk {
     public ChunkScan scan = null;
-    public Identifier texture = null;
+    public NativeImage pixels = new NativeImage(16, 16, true);
     public boolean isDirty = false;
     public boolean isDrawn = false;
     public ChunkPos pos;
@@ -29,5 +31,15 @@ public class MapChunk {
         ));
         chunk.scan = ChunkScan.fromNbt(tag.getCompoundOrEmpty("scan"));
         return chunk;
+    }
+
+    public void uploadImage(GpuTexture atlus) {
+        RenderSystem.getDevice().createCommandEncoder().writeToTexture(
+                atlus, pixels.getPixelBytes(),
+                0, 0,
+                scan.pos.getRegionLocalX() << 4, scan.pos.getRegionLocalZ() << 4,
+                16, 16
+        );
+        isDirty = false;
     }
 }
