@@ -146,7 +146,7 @@ public class MapScreen extends Screen {
     public double screenXToWorldX(double screenX) { return ((screenX - width / 2.0) * blocksPerPixel) + cameraWorldX; }
     public double screenZToWorldZ(double screenZ) { return ((screenZ - height / 2.0) * blocksPerPixel) + cameraWorldZ; }
     public void increaseBlocksPerPixel() { blocksPerPixel = resolutions.get(Math.min(resolutions.indexOf(blocksPerPixel) + 1, resolutions.size() - 1)) ; }
-    public void decreaseBlocksPerPixel() { blocksPerPixel = resolutions.get(Math.min(resolutions.indexOf(blocksPerPixel) - 1, resolutions.size() - 1)) ; }
+    public void decreaseBlocksPerPixel() { blocksPerPixel = resolutions.get(Math.max(resolutions.indexOf(blocksPerPixel) - 1, 0)) ; }
 
     public void updateHover(double mouseX, double mouseY) {
         Landmark closest = null;

@@ -39,6 +39,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 public class SeismicClient implements ClientModInitializer {
     public static final KeyMapping OPEN_MAP = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.skyview.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_M, KeyMapping.Category.MISC));
@@ -53,24 +54,48 @@ public class SeismicClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(SeismicClient::openMap);
         ClientChunkEvents.CHUNK_LOAD.register(SeismicClient::onChunkLoad);
         ClientPlayConnectionEvents.JOIN.register(SeismicClient::onJoin);
+        ClientPlayConnectionEvents.DISCONNECT.register(SeismicClient::onDisconnect);
 	}
+
+    private static void onDisconnect(ClientPacketListener clientPacketListener, Minecraft minecraft) {
+        // save chunk data to disk
+        MAPS.forEach((dim, map) -> {
+            Path dimSubfolder = minecraft.isLocalServer() ?
+                    saveFolderRoot.resolve(Seismic.MOD_ID).resolve(dim.identifier().getPath()) :
+                    saveFolderRoot.resolve(Seismic.MOD_ID).resolve(minecraft.getCurrentServer().ip).resolve(dim.identifier().getPath());
+
+            CompletableFuture.runAsync(() -> {
+                MapStorage.saveToFolder(map, dimSubfolder);
+                map.clear();
+                Seismic.LOGGER.info("Saved chunks successfully for %s".formatted(dim.identifier().getPath()));
+            });
+            // clear map data so it doesn't carry over between worlds
+            // note: we don't clear SkyviewClient.MAPS. This means there are still entries in the map for each dimension
+            // but the MapStorage objects in those classes have empty data and texture hashmaps
+            // keeping those empty entries means we don't need to allocate new Hashmaps when switching worlds
+        });
+    }
 
     public static void onJoin(ClientPacketListener clientPacketListener, PacketSender packetSender, Minecraft minecraft) {
         // get the root folder. for integrated servers, we get the path to the world instance instead
         saveFolderRoot = minecraft.isLocalServer() ?
-                minecraft.getSingleplayerServer().getWorldPath(LevelResource.ROOT) :
+                minecraft.getSingleplayerServer().getWorldPath(LevelResource.ROOT).normalize() :
                 minecraft.gameDirectory.toPath();
 
         try {
-            Path skyviewDir = saveFolderRoot.resolve(Seismic.MOD_ID);
-            Files.createDirectories(skyviewDir);
-            for (Path dimDir : Files.list(skyviewDir).toList()) {
+            Path seismicDir = saveFolderRoot.resolve(Seismic.MOD_ID);
+            Files.createDirectories(seismicDir);
+            for (Path dimDir : Files.list(seismicDir).toList()) {
                 String dimDirName = dimDir.getFileName().toString();
                 ResourceKey<Level> dim = ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimDirName));
 
-                // iterate over the .dat files inside
                 MapStorage map = MapStorage.loadFromFolder(dimDir);
                 MAPS.put(dim, map);
+                map.forEach((rPos, mapRegion) -> {
+                    mapRegion.forEach(((cPos, mapChunk) -> {
+                        bake(mapRegion.textureResources.texture(), mapChunk.scan);
+                    }));
+                });
             }
         } catch (IOException e) {
             throw new RuntimeException(e);

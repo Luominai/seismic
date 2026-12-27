@@ -1,5 +1,6 @@
 package luominai.seismic.client.storage;
 
+import luominai.seismic.client.SeismicClient;
 import luominai.seismic.storage.Landmark;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -12,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
 public class MapStorage extends HashMap<ChunkPos, MapRegion> {
@@ -44,6 +46,11 @@ public class MapStorage extends HashMap<ChunkPos, MapRegion> {
     }
 
     public static void saveToFolder(MapStorage map, Path dir) {
+        try {
+            Files.createDirectories(dir);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
         map.forEach((pos, region) -> {
             try {
                 NbtIo.writeCompressed(
