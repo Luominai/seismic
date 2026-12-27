@@ -6,7 +6,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import luominai.seismic.Seismic;
 import luominai.seismic.client.gui.MapScreen;
-import luominai.seismic.client.gui.TestScreen;
 import luominai.seismic.network.ChunkScanC2SPacket;
 import luominai.seismic.storage.ChunkScan;
 import luominai.seismic.client.storage.MapChunk;
@@ -47,6 +46,7 @@ public class SeismicClient implements ClientModInitializer {
     public static final HashMap<ResourceKey<Level>, MapStorage> MAPS = new HashMap<>();
     public static Path saveFolderRoot = null;
     public static int numColors = 16;
+    public static Minecraft server;
 
 	@Override
 	public void onInitializeClient() {
@@ -78,6 +78,7 @@ public class SeismicClient implements ClientModInitializer {
     }
 
     public static void onJoin(ClientPacketListener clientPacketListener, PacketSender packetSender, Minecraft minecraft) {
+        SeismicClient.server = minecraft;
         // get the root folder. for integrated servers, we get the path to the world instance instead
         saveFolderRoot = minecraft.isLocalServer() ?
                 minecraft.getSingleplayerServer().getWorldPath(LevelResource.ROOT).normalize() :
@@ -121,11 +122,14 @@ public class SeismicClient implements ClientModInitializer {
         bake(region.textureResources.texture(), packet.scan);
     }
 
-    public static int getColorFromHeight(int height, int minY, int maxY, int numColors) {
+    public static int getValueFromHeightAndBlock(int height, BlockState block, int minY, int maxY, int numColors) {
         int blocksPerBand = ((maxY - minY) / numColors);
-        int band = (height - minY) / blocksPerBand;
+        int band = (height - minY) / blocksPerBand + 4;
         int value = (255 / numColors) * band;
-        return ARGB.color(255, value, value, value);
+        int baseColor = block.getBlock().defaultMapColor().col;
+        int colorWithHeight = ARGB.scaleRGB(baseColor, value);
+        int colorWithAlpha = colorWithHeight | 0xff000000;
+        return colorWithAlpha;
     }
 
     public static void bake(GpuTexture atlus, ChunkScan scan) {
@@ -138,7 +142,7 @@ public class SeismicClient implements ClientModInitializer {
                     continue;
                 }
                 BlockState block = scan.getBlockState(x, y, z);
-                int color = getColorFromHeight(y, scan.minY, scan.maxY, numColors);
+                int color = getValueFromHeightAndBlock(y, block, scan.minY, scan.maxY, numColors);
                 pixels.setPixel(x, z, color);
             }
         }

@@ -34,10 +34,14 @@ public class ChunkScanner {
                 for(int y = maxY; y >= chunk.getMinY(); y--) {
                     BlockPos pos = new BlockPos(x, y, z);
                     BlockState block = chunk.getBlockState(pos);
-                    // only record changes between non-solid and solid blocks
+                    // record changes between non-solid and solid blocks
                     if (!block.getCollisionShape(level, pos).isEmpty() && prev.getCollisionShape(level, pos).isEmpty()) {
                         scan.setBlock(Math.floorMod(x, 16), y, Math.floorMod(z, 16), block);
                     }
+                    // record changes between non-fluid and fluuid blocks
+                    else if (!block.getFluidState().isEmpty() && prev.getFluidState().isEmpty()) {
+                        scan.setBlock(Math.floorMod(x, 16), y, Math.floorMod(z, 16), block);
+                    };
                     prev = block;
                 }
             }
