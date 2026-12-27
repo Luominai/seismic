@@ -1,6 +1,7 @@
 package luominai.seismic.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import luominai.seismic.Seismic;
 import luominai.seismic.client.SeismicClient;
 import luominai.seismic.storage.Landmark;
 import luominai.seismic.client.storage.MapStorage;
@@ -34,9 +35,20 @@ public class MapScreen extends Screen {
     Landmark hoveredLandmark = null;
     ResourceKey<Level> dim = player.level().dimension();
     MapStorage map = SeismicClient.getMap(dim);
+    double hoveredWorldX;
+    double hoveredWorldZ;
     final static List<Double> resolutions = new ArrayList<>(List.of(
             0.1074d, 0.1342d, 0.1678d, 0.2097d, 0.2621d, 0.32768d, 0.4096d, 0.512d, 0.64d, 0.8d, 1d, 1.25d, 2.25d, 3.35d, 5.0625d
     ));
+
+    // if i enter a world and immediately open the map, mousedDragged gets called when I move my mouse
+    // If i left click before opening the map, it works normally. something is not releasing the mouse correctly
+    // also isDragging is always false
+    // so this is happening because setDragging is only called on mouse click / release.
+    // but mouse click has a short circuit where if there are no gui event listeners at the click location,
+    // it returns before updating dragged. so i guess we need to add a gui event listener?
+    // or we could just track dragged ourselves.
+    boolean isDragging = false;
 
     public MapScreen() {
         super(Component.literal("Skyview Map"));
@@ -44,8 +56,8 @@ public class MapScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor guiGraphics) {
-        super.extractBackground(guiGraphics);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        super.extractRenderState(guiGraphics);
         drawMap(guiGraphics);
         drawPlayer(guiGraphics);
         drawLandmarks(guiGraphics);
@@ -122,21 +134,24 @@ public class MapScreen extends Screen {
     }
 
     public void drawCoordinates(GuiGraphicsExtractor guiGraphics) {
-        int worldX = (int) screenXToWorldX(guiGraphics.mouseX());
-        int worldZ = (int) screenZToWorldZ(guiGraphics.mouseY());
+        // don't update hovered coords while dragging to prevent flickering
+        if (!isDragging) {
+            hoveredWorldX = (int) screenXToWorldX(guiGraphics.mouseX());
+            hoveredWorldZ = (int) screenZToWorldZ(guiGraphics.mouseY());
+        }
         int worldY = 0;
 
-        if (map.containsPos(worldX, worldZ)) {
-            worldY = map.getHeightAtBlock(worldX, worldZ);
+        if (map.containsPos((int) hoveredWorldX, (int) hoveredWorldZ)) {
+            worldY = map.getHeightAtBlock((int) hoveredWorldX, (int) hoveredWorldZ);
         }
         guiGraphics.pose().pushMatrix();
         if (worldY == Integer.MIN_VALUE) {
-            guiGraphics.centeredText(Minecraft.getInstance().font, "%s ? %s".formatted(worldX, worldZ), width / 2, 0, 0xFFFFFFFF);
+            guiGraphics.centeredText(Minecraft.getInstance().font, "%s ? %s".formatted((int) hoveredWorldX, (int) hoveredWorldZ), width / 2, 0, 0xFFFFFFFF);
         }
         else {
-            guiGraphics.centeredText(Minecraft.getInstance().font, "%s %s %s".formatted(worldX, worldY, worldZ), width / 2, 0, 0xFFFFFFFF);
+            guiGraphics.centeredText(Minecraft.getInstance().font, "%s %s %s".formatted((int) hoveredWorldX, worldY, (int) hoveredWorldZ), width / 2, 0, 0xFFFFFFFF);
         }
-        guiGraphics.centeredText(Minecraft.getInstance().font, "%s %s".formatted(worldX >> 4, worldZ >> 4), width / 2, 16, 0xFFFFFFFF);
+        guiGraphics.centeredText(Minecraft.getInstance().font, "%s %s".formatted((int) hoveredWorldX >> 4, (int) hoveredWorldZ >> 4), width / 2, 16, 0xFFFFFFFF);
         guiGraphics.pose().popMatrix();
     }
 
@@ -174,6 +189,10 @@ public class MapScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        // we're tracking the mouse drag manually, so this is needed
+        if (!isDragging) {
+            return super.mouseDragged(event, dragX, dragY);
+        }
         cameraWorldX -= dragX * blocksPerPixel;
         cameraWorldZ -= dragY * blocksPerPixel;
         return super.mouseDragged(event, dragX, dragY);
@@ -197,6 +216,9 @@ public class MapScreen extends Screen {
 
     @Override
     public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            isDragging = true;
+        }
         if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             if (hoveredLandmark != null) {
                 addRenderableWidget(new LandmarkOptionsWidget(this, (int) event.x(), (int) event.x()));
@@ -211,5 +233,11 @@ public class MapScreen extends Screen {
             }
         }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        isDragging = false;
+        return super.mouseReleased(event);
     }
 }

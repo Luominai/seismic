@@ -6,6 +6,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import luominai.seismic.Seismic;
 import luominai.seismic.client.gui.MapScreen;
+import luominai.seismic.client.gui.TestScreen;
 import luominai.seismic.network.ChunkScanC2SPacket;
 import luominai.seismic.storage.ChunkScan;
 import luominai.seismic.client.storage.MapChunk;
@@ -156,6 +157,7 @@ public class SeismicClient implements ClientModInitializer {
     public static void openMap(Minecraft mc) {
         while (OPEN_MAP.consumeClick()) {
             mc.setScreenAndShow(new MapScreen());
+//            mc.setScreenAndShow(new TestScreen());
         }
     }
 }
