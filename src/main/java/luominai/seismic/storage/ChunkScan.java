@@ -116,7 +116,7 @@ public class ChunkScan {
         for (int i = 0; i < columns.size(); i++) {
             ListTag floors = columns.getListOrEmpty(i);
             for (int j = 0; j < floors.size(); j++) {
-                CompoundTag floor = floors.getCompoundOrEmpty(i);
+                CompoundTag floor = floors.getCompoundOrEmpty(j);
                 scan.columns.get(i).add(Floor.fromNbt(floor));
             }
         }
