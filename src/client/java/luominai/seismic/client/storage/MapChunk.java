@@ -41,5 +41,6 @@ public class MapChunk {
                 16, 16
         );
         isDirty = false;
+        isDrawn = true;
     }
 }

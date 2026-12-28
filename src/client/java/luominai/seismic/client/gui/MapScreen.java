@@ -1,7 +1,6 @@
 package luominai.seismic.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import luominai.seismic.Seismic;
 import luominai.seismic.client.SeismicClient;
 import luominai.seismic.storage.Landmark;
 import luominai.seismic.client.storage.MapStorage;
@@ -11,10 +10,15 @@ import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -139,19 +143,22 @@ public class MapScreen extends Screen {
             hoveredWorldX = (int) screenXToWorldX(guiGraphics.mouseX());
             hoveredWorldZ = (int) screenZToWorldZ(guiGraphics.mouseY());
         }
-        int worldY = 0;
+        BlockPos blockPos = new BlockPos((int) hoveredWorldX, Integer.MAX_VALUE, (int) hoveredWorldZ);
+        ChunkPos chunkPos = ChunkPos.containing(blockPos);
+        ChunkPos regionPos = new ChunkPos(chunkPos.getRegionX(), chunkPos.getRegionZ());
+        int worldY = map.getHeight(blockPos);
+        String blockName = String.valueOf(BuiltInRegistries.BLOCK.getKey(map.getBlock(blockPos).getBlock()));
 
-        if (map.containsPos((int) hoveredWorldX, (int) hoveredWorldZ)) {
-            worldY = map.getHeightAtBlock((int) hoveredWorldX, (int) hoveredWorldZ);
-        }
         guiGraphics.pose().pushMatrix();
         if (worldY == Integer.MIN_VALUE) {
-            guiGraphics.centeredText(Minecraft.getInstance().font, "%s ? %s".formatted((int) hoveredWorldX, (int) hoveredWorldZ), width / 2, 0, 0xFFFFFFFF);
+            guiGraphics.centeredText(Minecraft.getInstance().font, "[%s, ?, %s]".formatted(blockPos.getX(), blockPos.getZ()), width / 2, 0, 0xFFFFFFFF);
         }
         else {
-            guiGraphics.centeredText(Minecraft.getInstance().font, "%s %s %s".formatted((int) hoveredWorldX, worldY, (int) hoveredWorldZ), width / 2, 0, 0xFFFFFFFF);
+            guiGraphics.centeredText(Minecraft.getInstance().font, "[%s, %s, %s]".formatted(blockPos.getX(), worldY, blockPos.getZ()), width / 2, 0, 0xFFFFFFFF);
         }
-        guiGraphics.centeredText(Minecraft.getInstance().font, "%s %s".formatted((int) hoveredWorldX >> 4, (int) hoveredWorldZ >> 4), width / 2, 16, 0xFFFFFFFF);
+        guiGraphics.centeredText(Minecraft.getInstance().font, chunkPos.toString(), width / 2, 12, 0xFFFFFFFF);
+        guiGraphics.centeredText(Minecraft.getInstance().font, regionPos.toString(), width / 2, 24, 0xFFFFFFFF);
+        guiGraphics.centeredText(Minecraft.getInstance().font, blockName, width / 2, 36, 0xFFFFFFFF);
         guiGraphics.pose().popMatrix();
     }
 

@@ -49,16 +49,19 @@ public class ChunkScan {
     }
     public List<Floor> getColumn(int x, int z) { return columns.get((x << 4) + z); }
     public void setColumn(int x, int z, List<Floor> column) { columns.set((x << 4) + z, column); }
-    public void setBlock(int x, int y, int z, BlockState block) { getColumn(x, z).add(new Floor(y, block)); }
-    public BlockState getBlockState(int x, int y, int z) {
-        BlockState block = Blocks.AIR.defaultBlockState();
-        for (Floor floor : getColumn(x, z)) {
+    public void setBlock(int x, int y, int z, BlockState block) {
+        if (!getColumn(x, z).isEmpty() && block == getColumn(x, z).getLast().block) { return; }
+        getColumn(x, z).add(new Floor(y, block));
+    }
+    public BlockState getBlockState(int x, int y, int z) { return getFloor(x, y, z).block; }
+    public Floor getFloor(int x, int y, int z) {
+        Floor prev = null;
+        for (Floor floor : getColumn(Math.floorMod(x, 16), Math.floorMod(z, 16))) {
             if (y >= floor.height) {
-                return floor.block;
+                return floor;
             }
-            block = floor.block;
         }
-        return block;
+        return prev;
     }
 
     public static void encode(ByteBuf buf, ChunkScan scan) {

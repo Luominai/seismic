@@ -38,10 +38,10 @@ public class ChunkScanner {
                     if (!block.getCollisionShape(level, pos).isEmpty() && prev.getCollisionShape(level, pos).isEmpty()) {
                         scan.setBlock(Math.floorMod(x, 16), y, Math.floorMod(z, 16), block);
                     }
-                    // record changes between non-fluid and fluuid blocks
+                    // record changes between non-fluid and fluid blocks
                     else if (!block.getFluidState().isEmpty() && prev.getFluidState().isEmpty()) {
                         scan.setBlock(Math.floorMod(x, 16), y, Math.floorMod(z, 16), block);
-                    };
+                    }
                     prev = block;
                 }
             }

@@ -102,6 +102,7 @@ public class SeismicClient implements ClientModInitializer {
                         bake(mapRegion.textureResources.texture(), mapChunk, dim);
                     }));
                 });
+                Seismic.LOGGER.info("Finished baking all stored chunks");
             }
         } catch (IOException e) {
             throw new RuntimeException(e);
@@ -112,8 +113,9 @@ public class SeismicClient implements ClientModInitializer {
         ChunkPos pos = chunk.getPos();
         MapStorage map = getMap(level.dimension());
         // ask the server for info only if we don't already have it client side
-        if (!map.containsChunkPos(pos.x(), pos.z())) {
+        if (!map.containsChunk(pos)) {
             ClientPlayNetworking.send(new ChunkScanC2SPacket(new ArrayList<>(List.of(pos.pack())), level.dimension()));
+            Seismic.LOGGER.info("requesting %s".formatted(chunk.getPos()));
         }
     }
 
@@ -124,6 +126,7 @@ public class SeismicClient implements ClientModInitializer {
         MapChunk chunk = region.computeIfAbsent(packet.scan.pos, MapChunk::new);
         chunk.scan = packet.scan;
         bake(region.textureResources.texture(), chunk, packet.dim);
+        Seismic.LOGGER.info("processed %s".formatted(chunk.pos));
     }
 
     public static int getValueFromHeightAndBlock(int height, BlockState block, int minY, int maxY) {
@@ -154,20 +157,28 @@ public class SeismicClient implements ClientModInitializer {
                     continue;
                 }
                 BlockState block = chunk.scan.getBlockState(x, y, z);
-//                int color = getValueFromHeightAndBlock(y, block, scan.minY, scan.maxY);
+//                int color = getValueFromHeightAndBlock(y, block, chunk.scan.minY, chunk.scan.maxY);
                 int color = getValueFromHeight(y, block, chunk.scan.minY, chunk.scan.maxY);
                 chunk.pixels.setPixel(x, z, color);
             }
         }
-        drawBordersAndUpload(atlus, chunk.scan, dim);
+        List<MapChunk> dirtyNeighborChunks = drawBorders(atlus, chunk.scan, dim);
+//        for (MapChunk neighbor : dirtyNeighborChunks) {
+//            neighbor.uploadImage(atlus);
+//        }
+        chunk.uploadImage(atlus);
     }
 
-    public static void drawBordersAndUpload(GpuTexture atlus, ChunkScan scan, ResourceKey<Level> dim) {
+    // tears are happening in the border between regions
+    public static List<MapChunk> drawBorders(GpuTexture atlus, ChunkScan scan, ResourceKey<Level> dim) {
         int x = scan.pos.x();
         int z = scan.pos.z();
         MapStorage map = getMap(dim);
-        MapChunk north = map.getChunk(x, z - 1), east = map.getChunk(x + 1, z), south = map.getChunk(x, z + 1), west = map.getChunk(x - 1, z);
-        MapChunk center = map.getChunk(x, z);
+        MapChunk north = map.getChunk(new ChunkPos(x, z - 1)),
+                east = map.getChunk(new ChunkPos(x + 1, z)),
+                south = map.getChunk(new ChunkPos(x, z + 1)),
+                west = map.getChunk(new ChunkPos(x - 1, z));
+        MapChunk center = map.getChunk(new ChunkPos(x, z));
         int borderColor = ARGB.color(255, 255, 255, 255);
         int fallbackColor = ARGB.color(255, 255, 0 ,0);
         for (x = 0; x < 16; x++) {
@@ -216,11 +227,12 @@ public class SeismicClient implements ClientModInitializer {
                 }
             }
         }
-        center.uploadImage(atlus);
-        if (north != null && north.isDirty) { north.uploadImage(atlus); }
-        if (east != null && east.isDirty) { east.uploadImage(atlus); }
-        if (south != null && south.isDirty) { south.uploadImage(atlus); }
-        if (west != null && west.isDirty) { west.uploadImage(atlus); }
+        List<MapChunk> dirty = new ArrayList<>();
+        if (north != null && north.isDirty) { dirty.add(north); }
+        if (east != null && east.isDirty) { dirty.add(east); }
+        if (south != null && south.isDirty) { dirty.add(south); }
+        if (west != null && west.isDirty) { dirty.add(west); }
+        return dirty;
     }
 
     public static int getPixelWithNeighbors(int x, int z, int fallbackColor, MapChunk center, MapChunk north, MapChunk east, MapChunk south, MapChunk west) {
@@ -271,7 +283,7 @@ public class SeismicClient implements ClientModInitializer {
         BufferedImage buffered = new BufferedImage(image.getWidth(), image.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
         for (int x = 0; x < image.getWidth(); x++) {
             for (int z = 0; z < image.getHeight(); z++) {
-                int argb = ARGB.fromABGR(image.getPixel(x, z));
+                int argb = image.getPixel(x, z);
                 buffered.setRGB(x, z, argb);
             }
         }
