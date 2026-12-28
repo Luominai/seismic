@@ -6,7 +6,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public class CalibratedSculkShriekerBlock extends CalibratedSculkShriekerBlockEntity {
 
-    public CalibratedSculkShriekerBlock(BlockEntityType<?> type, BlockPos worldPosition, BlockState blockState) {
-        super(type, worldPosition, blockState);
+    public CalibratedSculkShriekerBlock(BlockPos worldPosition, BlockState blockState) {
+        super(worldPosition, blockState);
     }
 }
