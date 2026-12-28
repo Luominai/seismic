@@ -35,6 +35,7 @@ public class ChunkStorage extends HashMap<ChunkPos, ChunkScan> {
     public static ChunkStorage loadFromFolder(Path dir) {
         ChunkStorage storage = new ChunkStorage();
         try {
+            Files.createDirectories(dir);
             Files.list(dir).forEach(file -> {
                 try {
                     ChunkScan scan = ChunkScan.fromNbt(NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()));

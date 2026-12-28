@@ -1,5 +1,6 @@
 package luominai.seismic;
 
+import luominai.seismic.blocks.SeismicBlocks;
 import luominai.seismic.commands.ScanChunkCommand;
 import luominai.seismic.network.ChunkScanC2SPacket;
 import luominai.seismic.network.ChunkScanS2CPacket;
@@ -12,6 +13,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 
 import net.minecraft.resources.ResourceKey;
@@ -44,6 +47,9 @@ public class Seismic implements ModInitializer {
 		// However, some things (like resources) may still be uninitialized.
 		// Proceed with mild caution.
 		LOGGER.info("Hello Fabric world!");
+        SeismicBlocks.registerSeismicBlocks();
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, SeismicBlocks.SEISMIC_TAB_KEY, SeismicBlocks.SEISMIC_TAB);
+
         CommandRegistrationCallback.EVENT.register(ScanChunkCommand::register);
         PayloadTypeRegistry.clientboundPlay().register(ChunkScanS2CPacket.ID, ChunkScanS2CPacket.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ChunkScanC2SPacket.ID, ChunkScanC2SPacket.STREAM_CODEC);

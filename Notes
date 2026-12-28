@@ -1,0 +1,15 @@
+Shrieker Networking
+ - create calibrated skulk shrieker (CSS) with amethyst
+ - place CSS, scans radius around it
+ - global networked map vs local item map (downloaded global map)
+ - interactable CSS to extract map data
+ - Create mod redstone links to make private networks possible
+ - local map data shared via link cable item
+ - global map data (late game) wireless networking via CSS
+ - upgrade ancient robots to function as modern CSS (cannot be moved) vs crafting modern from scratch (can be moved
+ but data lost if destroyed)
+ - revive ancient robots (stationary)
+ - echo shards as upgrade materials for ancient robots
+
+Lore
+ - ancient robots were master builders' attempt to replicate natural shriekers
