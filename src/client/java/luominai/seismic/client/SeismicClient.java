@@ -47,7 +47,7 @@ public class SeismicClient implements ClientModInitializer {
     public static final KeyMapping OPEN_MAP = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.skyview.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_M, KeyMapping.Category.MISC));
     public static final HashMap<ResourceKey<Level>, MapStorage> MAPS = new HashMap<>();
     public static Path saveFolderRoot = null;
-    public static int numColors = 16;
+    public static int numColors = 24;
     public static int valueFloor = 32;
     public static int valueCeil = 223;
     public static Minecraft server;

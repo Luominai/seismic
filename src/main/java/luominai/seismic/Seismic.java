@@ -42,7 +42,6 @@ public class Seismic implements ModInitializer {
 		// This code runs as soon as Minecraft is in a mod-load-ready state.
 		// However, some things (like resources) may still be uninitialized.
 		// Proceed with mild caution.
-
 		LOGGER.info("Hello Fabric world!");
         CommandRegistrationCallback.EVENT.register(ScanChunkCommand::register);
         PayloadTypeRegistry.clientboundPlay().register(ChunkScanS2CPacket.ID, ChunkScanS2CPacket.STREAM_CODEC);
@@ -57,7 +56,12 @@ public class Seismic implements ModInitializer {
         return SCANNERS.computeIfAbsent(dim, key -> new ChunkScanner(server.getLevel(dim)));
     }
     public static ChunkStorage getChunkStorage(ResourceKey<Level> dim) {
-        return TERRAIN_SCANS.computeIfAbsent(dim, key -> ChunkStorage.loadFromFolder(dim));
+        if (TERRAIN_SCANS.containsKey(dim)) {
+            return TERRAIN_SCANS.get(dim);
+        }
+        ChunkStorage storage = ChunkStorage.loadFromFolder(dim);
+        TERRAIN_SCANS.put(dim, storage);
+        return storage;
     }
     private static void handle(ChunkScanC2SPacket packet, ServerPlayNetworking.Context context) {
         for (Long packedChunkPos : packet.positions) {
