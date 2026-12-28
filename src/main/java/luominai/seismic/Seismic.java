@@ -17,6 +17,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
@@ -29,8 +30,8 @@ public class Seismic implements ModInitializer {
 	public static final String MOD_ID = "seismic";
     public static final Map<ResourceKey<Level>, ChunkScanner> SCANNERS = new HashMap<>();
     public static MinecraftServer server = null;
-    public static HashMap<ResourceKey<Level>, ChunkStorage> TERRAIN_SCANS = new HashMap<>();
-    public static HashMap<ChunkPos, ChunkScan> FULL_SCANS = new HashMap<>();
+    public static HashMap<ResourceKey<Level>, ChunkStorage> terrainScans = new HashMap<>();
+    public static boolean shareExploration = true;
 
 	// This logger is used to write text to the console and the log file.
 	// It is considered best practice to use your mod id as the logger's name.
@@ -56,11 +57,11 @@ public class Seismic implements ModInitializer {
         return SCANNERS.computeIfAbsent(dim, key -> new ChunkScanner(server.getLevel(dim)));
     }
     public static ChunkStorage getChunkStorage(ResourceKey<Level> dim) {
-        if (TERRAIN_SCANS.containsKey(dim)) {
-            return TERRAIN_SCANS.get(dim);
+        if (terrainScans.containsKey(dim)) {
+            return terrainScans.get(dim);
         }
         ChunkStorage storage = ChunkStorage.loadFromFolder(dim);
-        TERRAIN_SCANS.put(dim, storage);
+        terrainScans.put(dim, storage);
         return storage;
     }
     private static void handle(ChunkScanC2SPacket packet, ServerPlayNetworking.Context context) {
@@ -82,13 +83,21 @@ public class Seismic implements ModInitializer {
             }
             LOGGER.info("scanned %s".formatted(pos));
             ChunkScanS2CPacket response = new ChunkScanS2CPacket(scan, packet.dim);
-            ServerPlayNetworking.send(context.player(), response);
+
+            if (shareExploration) {
+                for(ServerPlayer player : server.getPlayerList().getPlayers()) {
+                    ServerPlayNetworking.send(player, response);
+                }
+            }
+            else {
+                ServerPlayNetworking.send(context.player(), response);
+            }
         }
     }
     private static void onServerStarting(MinecraftServer minecraftServer) { server = minecraftServer; }
     private static void onServerStopped(MinecraftServer minecraftServer) {
         server = null;
-        TERRAIN_SCANS.clear();
+        terrainScans.clear();
         SCANNERS.clear();
     }
     private static void onLevelLoad(MinecraftServer minecraftServer, ServerLevel level) {
