@@ -40,7 +40,7 @@ public class MapScreen extends Screen {
     LocalPlayer player = Minecraft.getInstance().player;
     double blocksPerPixel = 1;
     double cameraWorldX = player.getX();
-    double cameraWorldY = SeismicClient.server.level.canSeeSky(player.blockPosition()) ? Integer.MAX_VALUE : player.getY();
+    double cameraWorldY = player.level().canSeeSky(player.blockPosition()) ? Integer.MAX_VALUE : player.getY() + 8;
     double cameraWorldZ = player.getZ();
     Landmark hoveredLandmark = null;
     ResourceKey<Level> dim = player.level().dimension();
@@ -55,8 +55,8 @@ public class MapScreen extends Screen {
             "options.seismic.cameraY",
             OptionInstance.cachedConstantTooltip(Component.literal("changes the cameraY")),
             (caption, value) -> Options.genericValueLabel(caption, Component.literal("y=%s".formatted(value))),
-            new OptionInstance.IntRange(-64, 320),
-            320,
+            new OptionInstance.IntRange(player.level().getMinY(), player.level().getMaxY()),
+            player.level().getMaxY(),
             newValue -> {
                 cameraYChanged = true;
                 cameraWorldY = newValue;
@@ -104,7 +104,7 @@ public class MapScreen extends Screen {
             region.values().forEach(chunk -> {
                 int cameraY = (int) cameraWorldY;
                 if (cameraY > chunk.upper || cameraY < chunk.lower) {
-                    SeismicClient.bake(region.textureResources.texture(), chunk, dim, cameraY);
+                    SeismicClient.bake(region.textureResources.texture(), chunk, dim, cameraY, (int) player.getY());
                 }
             });
             guiGraphics.blit(

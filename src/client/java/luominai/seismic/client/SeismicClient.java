@@ -49,6 +49,7 @@ public class SeismicClient implements ClientModInitializer {
     public static final HashMap<ResourceKey<Level>, MapStorage> MAPS = new HashMap<>();
     public static Path saveFolderRoot = null;
     public static int numColors = 24;
+    public static int blocksPerBand = 16;
     public static int valueFloor = 32;
     public static int valueCeil = 223;
     public static Minecraft server;
@@ -131,8 +132,9 @@ public class SeismicClient implements ClientModInitializer {
     }
 
     public static int getValueFromHeightAndBlock(int height, BlockState block, int minY, int maxY) {
-        int blocksPerBand = ((maxY - minY) / numColors);
+//        int blocksPerBand = ((maxY - minY) / numColors);
         int band = (height - minY) / blocksPerBand + 4;
+        int numColors = (maxY - minY) / blocksPerBand;
         int value = (255 / numColors) * band;
         int baseColor = block.getBlock().defaultMapColor().col;
         int colorWithHeight = ARGB.scaleRGB(baseColor, value);
@@ -140,19 +142,25 @@ public class SeismicClient implements ClientModInitializer {
         return colorWithAlpha;
     }
 
-    public static int getValueFromHeight(int height, BlockState block, int minY, int maxY) {
-        int blocksPerBand = ((maxY - minY) / numColors);
+    public static int getValueFromHeight(int height, BlockState block, int minY, int maxY, int refHeight) {
+//        int blocksPerBand = ((maxY - minY) / numColors);
+        int refBand = (refHeight - minY) / blocksPerBand + 4;
         int band = (height - minY) / blocksPerBand + 4;
+        int numColors = (maxY - minY) / blocksPerBand;
         int value = valueFloor + ((valueCeil - valueFloor) / numColors * band);
+        int alpha = Math.abs(refBand - band) > 1 ? 96 : 255;
         if (block == Blocks.WATER.defaultBlockState()) {
-            return ARGB.color(255, value / 2, value / 2, value);
+            return ARGB.color(alpha, value / 2, value / 2, value);
         }
-        return ARGB.color(255, value, value, value);
+        if (block == Blocks.LAVA.defaultBlockState()) {
+            return ARGB.color(alpha, value, value / 2, value / 2);
+        }
+        return ARGB.color(alpha, value, value, value);
     }
     public static void bake(GpuTexture atlus, MapChunk chunk, ResourceKey<Level> dim) {
-        bake(atlus, chunk, dim, Integer.MAX_VALUE);
+        bake(atlus, chunk, dim, Integer.MAX_VALUE, Integer.MAX_VALUE);
     }
-    public static void bake(GpuTexture atlus, MapChunk chunk, ResourceKey<Level> dim, int maxY) {
+    public static void bake(GpuTexture atlus, MapChunk chunk, ResourceKey<Level> dim, int maxY, int refHeight) {
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 Floor floor = chunk.scan.getFloor(x, maxY, z);
@@ -163,7 +171,7 @@ public class SeismicClient implements ClientModInitializer {
                 int height = floor.height;
                 BlockState block = floor.block;
 //                int color = getValueFromHeightAndBlock(y, block, chunk.scan.minY, chunk.scan.maxY);
-                int color = getValueFromHeight(height, block, chunk.scan.minY, chunk.scan.maxY);
+                int color = getValueFromHeight(height, block, chunk.scan.minY, chunk.scan.maxY, refHeight);
                 chunk.pixels.setPixel(x, z, color);
             }
         }
@@ -188,16 +196,27 @@ public class SeismicClient implements ClientModInitializer {
         int borderColor = ARGB.color(255, 255, 255, 255);
         int fallbackColor = ARGB.color(255, 255, 0 ,0);
         for (x = 0; x < 16; x++) {
-            for (z = 0; z < 17; z++) {
+            for (z = 0; z < 16; z++) {
                 int col = getPixelWithNeighbors(x, z, fallbackColor, center, north, east, south, west);
                 int northCol = getPixelWithNeighbors(x, z - 1, fallbackColor, center, north, east, south, west);
                 if (col == fallbackColor || northCol == fallbackColor) { continue; }
                 if (col == borderColor || northCol == borderColor) { continue; }
-                if (ARGB.blue(col) > ARGB.blue(northCol)) {
-                    setPixelWithNeighbors(x, z - 1, borderColor, center, north, east, south, west);
-                }
-                if (ARGB.blue(col) < ARGB.blue(northCol)) {
-                    setPixelWithNeighbors(x, z, borderColor, center, north, east, south, west);
+                if (ARGB.alpha(col) == 0 || ARGB.alpha(northCol) == 0) { continue; }
+                // if both colors are gray, then they're both land blocks
+                if (
+                        ARGB.red(col) == ARGB.blue(col) &&
+                        ARGB.red(col) == ARGB.green(col) &&
+                        ARGB.red(northCol) == ARGB.blue(northCol) &&
+                        ARGB.red(northCol) == ARGB.green(northCol)
+                ) {
+                    // height transition: low -> high
+                    if (ARGB.blue(col) > ARGB.blue(northCol)) {
+                        setPixelWithNeighbors(x, z - 1, borderColor, center, north, east, south, west);
+                    }
+                    // height transition: high -> low
+                    if (ARGB.blue(col) < ARGB.blue(northCol)) {
+                        setPixelWithNeighbors(x, z, borderColor, center, north, east, south, west);
+                    }
                 }
                 // water transition: non-water -> water
                 if (ARGB.blue(col) == ARGB.blue(northCol) && ARGB.red(col) < ARGB.red(northCol)) {
@@ -207,21 +226,38 @@ public class SeismicClient implements ClientModInitializer {
                 if (ARGB.blue(col) == ARGB.blue(northCol) && ARGB.red(col) > ARGB.red(northCol)) {
                     setPixelWithNeighbors(x, z, borderColor, center, north, east, south, west);
                 }
+                // lava transition: non-lava -> lava
+                if (ARGB.red(col) == ARGB.red(northCol) && ARGB.blue(col) < ARGB.blue(northCol)) {
+                    setPixelWithNeighbors(x, z - 1, borderColor, center, north, east, south, west);
+                }
+                // water transition: lava -> non-lava
+                if (ARGB.red(col) == ARGB.red(northCol) && ARGB.blue(col) > ARGB.blue(northCol)) {
+                    setPixelWithNeighbors(x, z, borderColor, center, north, east, south, west);
+                }
             }
         }
         for (z = 0; z < 16; z++) {
-            for (x = 0; x < 17; x++) {
+            for (x = 0; x < 16; x++) {
                 int col = getPixelWithNeighbors(x, z, fallbackColor, center, north, east, south, west);
                 int westCol = getPixelWithNeighbors(x - 1, z, fallbackColor, center, north, east, south, west);
                 if (col == fallbackColor || westCol == fallbackColor) { continue; }
                 if (col == borderColor || westCol == borderColor) { continue; }
-                // height transition: low -> high
-                if (ARGB.blue(col) > ARGB.blue(westCol)) {
-                    setPixelWithNeighbors(x - 1, z, borderColor, center, north, east, south, west);
-                }
-                // height transition: high -> low
-                if (ARGB.blue(col) < ARGB.blue(westCol)) {
-                    setPixelWithNeighbors(x, z, borderColor, center, north, east, south, west);
+                if (ARGB.alpha(col) == 0 || ARGB.alpha(westCol) == 0) { continue; }
+                // if both colors are gray, then they're both land blocks
+                if (
+                        ARGB.red(col) == ARGB.blue(col) &&
+                        ARGB.red(col) == ARGB.green(col) &&
+                        ARGB.red(westCol) == ARGB.blue(westCol) &&
+                        ARGB.red(westCol) == ARGB.green(westCol)
+                ) {
+                    // height transition: low -> high
+                    if (ARGB.blue(col) > ARGB.blue(westCol)) {
+                        setPixelWithNeighbors(x - 1, z, borderColor, center, north, east, south, west);
+                    }
+                    // height transition: high -> low
+                    if (ARGB.blue(col) < ARGB.blue(westCol)) {
+                        setPixelWithNeighbors(x, z, borderColor, center, north, east, south, west);
+                    }
                 }
                 // water transition: non-water -> water
                 if (ARGB.blue(col) == ARGB.blue(westCol) && ARGB.red(col) < ARGB.red(westCol)) {
@@ -229,6 +265,14 @@ public class SeismicClient implements ClientModInitializer {
                 }
                 // water transition: water -> non-water
                 if (ARGB.blue(col) == ARGB.blue(westCol) && ARGB.red(col) > ARGB.red(westCol)) {
+                    setPixelWithNeighbors(x, z, borderColor, center, north, east, south, west);
+                }
+                // lava transition: non-lava -> lava
+                if (ARGB.red(col) == ARGB.red(westCol) && ARGB.blue(col) < ARGB.blue(westCol)) {
+                    setPixelWithNeighbors(x - 1, z, borderColor, center, north, east, south, west);
+                }
+                // water transition: lava -> non-lava
+                if (ARGB.red(col) == ARGB.red(westCol) && ARGB.blue(col) > ARGB.blue(westCol)) {
                     setPixelWithNeighbors(x, z, borderColor, center, north, east, south, west);
                 }
             }

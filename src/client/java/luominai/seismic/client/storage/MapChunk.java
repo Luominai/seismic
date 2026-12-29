@@ -20,6 +20,7 @@ public class MapChunk {
     public BitSet signature;
     public int upper;
     public int lower;
+    public boolean isBaking = false;
 
     public MapChunk(ChunkPos pos) {
         this.pos = pos;
