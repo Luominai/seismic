@@ -11,6 +11,7 @@ import luominai.seismic.client.storage.MapChunk;
 import luominai.seismic.client.storage.MapRegion;
 import luominai.seismic.client.storage.MapStorage;
 import luominai.seismic.network.ChunkScanS2CPacket;
+import luominai.seismic.storage.Floor;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -148,25 +149,30 @@ public class SeismicClient implements ClientModInitializer {
         }
         return ARGB.color(255, value, value, value);
     }
-
     public static void bake(GpuTexture atlus, MapChunk chunk, ResourceKey<Level> dim) {
+        bake(atlus, chunk, dim, Integer.MAX_VALUE);
+    }
+    public static void bake(GpuTexture atlus, MapChunk chunk, ResourceKey<Level> dim, int maxY) {
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                int y = chunk.scan.getHeightAtColumn(x, z);
-                if (y == Integer.MIN_VALUE) {
+                Floor floor = chunk.scan.getFloor(x, maxY, z);
+                if (floor == null) {
+                    chunk.pixels.setPixel(x, z, ARGB.color(0, 0,0 ,0));
                     continue;
                 }
-                BlockState block = chunk.scan.getBlockState(x, y, z);
+                int height = floor.height;
+                BlockState block = floor.block;
 //                int color = getValueFromHeightAndBlock(y, block, chunk.scan.minY, chunk.scan.maxY);
-                int color = getValueFromHeight(y, block, chunk.scan.minY, chunk.scan.maxY);
+                int color = getValueFromHeight(height, block, chunk.scan.minY, chunk.scan.maxY);
                 chunk.pixels.setPixel(x, z, color);
             }
         }
-        List<MapChunk> dirtyNeighborChunks = drawBorders(atlus, chunk.scan, dim);
+        MapChunk.calculateBounds(chunk, maxY);
+//        List<MapChunk> dirtyNeighborChunks = drawBorders(atlus, chunk.scan, dim);
 //        for (MapChunk neighbor : dirtyNeighborChunks) {
 //            neighbor.uploadImage(atlus);
 //        }
-        chunk.uploadImage(atlus);
+        MapChunk.uploadImage(chunk, atlus);
     }
 
     // tears are happening in the border between regions

@@ -2,6 +2,7 @@ package luominai.seismic.client.storage;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import luominai.seismic.Seismic;
+import luominai.seismic.storage.ChunkScan;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import net.minecraft.client.renderer.texture.TextureResources;
@@ -10,12 +11,15 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 
 public class MapRegion extends HashMap<ChunkPos, MapChunk>{
     public Identifier textureLocation;
     public ChunkPos pos;
     public TextureResources textureResources;
+    public List<MapLayer> layers = new ArrayList<>();
 
     public MapRegion(ChunkPos pos) {
         this.pos = pos;

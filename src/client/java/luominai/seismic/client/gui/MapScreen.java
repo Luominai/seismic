@@ -1,10 +1,14 @@
 package luominai.seismic.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import luominai.seismic.Seismic;
 import luominai.seismic.client.SeismicClient;
+import luominai.seismic.client.storage.MapChunk;
 import luominai.seismic.storage.Landmark;
 import luominai.seismic.client.storage.MapStorage;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.Screen;
@@ -21,6 +25,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 
 /**
@@ -35,6 +40,7 @@ public class MapScreen extends Screen {
     LocalPlayer player = Minecraft.getInstance().player;
     double blocksPerPixel = 1;
     double cameraWorldX = player.getX();
+    double cameraWorldY = SeismicClient.server.level.canSeeSky(player.blockPosition()) ? Integer.MAX_VALUE : player.getY();
     double cameraWorldZ = player.getZ();
     Landmark hoveredLandmark = null;
     ResourceKey<Level> dim = player.level().dimension();
@@ -44,6 +50,19 @@ public class MapScreen extends Screen {
     final static List<Double> resolutions = new ArrayList<>(List.of(
             0.1074d, 0.1342d, 0.1678d, 0.2097d, 0.2621d, 0.32768d, 0.4096d, 0.512d, 0.64d, 0.8d, 1d, 1.25d, 2.25d, 3.35d, 5.0625d
     ));
+    boolean cameraYChanged = false;
+    OptionInstance<Integer> cameraY = new OptionInstance<>(
+            "options.seismic.cameraY",
+            OptionInstance.cachedConstantTooltip(Component.literal("changes the cameraY")),
+            (caption, value) -> Options.genericValueLabel(caption, Component.literal("y=%s".formatted(value))),
+            new OptionInstance.IntRange(-64, 320),
+            320,
+            newValue -> {
+                cameraYChanged = true;
+                cameraWorldY = newValue;
+                Seismic.LOGGER.info("y=%s".formatted(newValue));
+            }
+    );
 
     // if i enter a world and immediately open the map, mousedDragged gets called when I move my mouse
     // If i left click before opening the map, it works normally. something is not releasing the mouse correctly
@@ -57,11 +76,12 @@ public class MapScreen extends Screen {
     public MapScreen() {
         super(Component.literal("Skyview Map"));
 //        addRenderableWidget(new CloseButton(this));
+        addRenderableWidget(cameraY.createButton(Minecraft.getInstance().options, 0, 60, 300));
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
-        super.extractRenderState(guiGraphics);
+    public void extractBackground(GuiGraphicsExtractor guiGraphics) {
+        super.extractBackground(guiGraphics);
         drawMap(guiGraphics);
         drawPlayer(guiGraphics);
         drawLandmarks(guiGraphics);
@@ -78,6 +98,15 @@ public class MapScreen extends Screen {
         guiGraphics.pose().scale((float) (1 / blocksPerPixel), (float) (1 / blocksPerPixel));
         // draw texture
         map.forEach((rPos, region) -> {
+            // when a chunk is baked, it stores a signature corresponding to the indexes of the displayed floors.
+            // when highestY changes, recalculate this signature. if the signature changes, we must rebake
+
+            region.values().forEach(chunk -> {
+                int cameraY = (int) cameraWorldY;
+                if (cameraY > chunk.upper || cameraY < chunk.lower) {
+                    SeismicClient.bake(region.textureResources.texture(), chunk, dim, cameraY);
+                }
+            });
             guiGraphics.blit(
                     GuiPipeline.TEXTURED,
                     region.textureLocation,

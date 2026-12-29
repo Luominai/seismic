@@ -20,6 +20,11 @@ loom {
 			sourceSet sourceSets.client
 		}
 	}
+    runs {
+        named("client") {
+            jvmArguments.add("-XX:+AllowEnhancedClassRedefinition")
+        }
+    }
 }
 
 dependencies {

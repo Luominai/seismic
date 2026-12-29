@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ChunkScan {
-    List<List<Floor>> columns = new ArrayList<>(256);
+    public List<List<Floor>> columns = new ArrayList<>(256);
     public static final StreamCodec<ByteBuf, ChunkScan> STREAM_CODEC = StreamCodec.of(ChunkScan::encode, ChunkScan::decode);
     public ChunkPos pos;
     public int minY;
@@ -33,35 +33,26 @@ public class ChunkScan {
         this.status = status;
     }
 
-    public int getHeightAtColumn(int x, int z) { return getHeightAtColumn(x, z, Integer.MAX_VALUE); }
-    /**
-     * Gets the first non-air block in the column where y < {@code ceil}
-     * @return height if a block is found, {@code Integer.MIN_VALUE} otherwise
-     */
-    public int getHeightAtColumn(int x, int z, int ceil) {
-        for (Floor floor : getColumn(x, z)) {
-            boolean isAir = floor.block == Blocks.AIR.defaultBlockState();
-            if (!isAir && floor.height < ceil) {
-                return floor.height;
-            }
-        }
-        return Integer.MIN_VALUE;
-    }
     public List<Floor> getColumn(int x, int z) { return columns.get((x << 4) + z); }
     public void setColumn(int x, int z, List<Floor> column) { columns.set((x << 4) + z, column); }
     public void setBlock(int x, int y, int z, BlockState block) {
-        if (!getColumn(x, z).isEmpty() && block == getColumn(x, z).getLast().block) { return; }
+//        if (!getColumn(x, z).isEmpty() && block == getColumn(x, z).getLast().block) { return; }
         getColumn(x, z).add(new Floor(y, block));
     }
-    public BlockState getBlockState(int x, int y, int z) { return getFloor(x, y, z).block; }
     public Floor getFloor(int x, int y, int z) {
-        Floor prev = null;
-        for (Floor floor : getColumn(Math.floorMod(x, 16), Math.floorMod(z, 16))) {
+        int floorIndex = getFloorIndex(x, y, z);
+        return floorIndex == -1 ? null : getColumn(Math.floorMod(x, 16), Math.floorMod(z, 16)).get(floorIndex);
+    }
+    public int getFloorIndex(int x, int y, int z) {
+        List<Floor> column = getColumn(Math.floorMod(x, 16), Math.floorMod(z, 16));
+        for (int i = 0; i < column.size(); i++) {
+            Floor floor = column.get(i);
+            // return the first index where the floor is below y.
             if (y >= floor.height) {
-                return floor;
+                return i;
             }
         }
-        return prev;
+        return -1;
     }
 
     public static void encode(ByteBuf buf, ChunkScan scan) {
