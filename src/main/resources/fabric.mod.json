@@ -20,6 +20,9 @@
 		],
 		"client": [
 			"luominai.seismic.client.SeismicClient"
+		],
+		"fabric-datagen": [
+			"luominai.seismic.client.SeismicDataGenerator"
 		]
 	},
 	"mixins": [
