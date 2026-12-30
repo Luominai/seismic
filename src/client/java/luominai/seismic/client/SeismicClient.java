@@ -66,8 +66,8 @@ public class SeismicClient implements ClientModInitializer {
         // save chunk data to disk
         MAPS.forEach((dim, map) -> {
             Path dimSubfolder = minecraft.isLocalServer() ?
-                    saveFolderRoot.resolve(Seismic.MOD_ID).resolve(dim.identifier().getPath()) :
-                    saveFolderRoot.resolve(Seismic.MOD_ID).resolve(minecraft.getCurrentServer().ip).resolve(dim.identifier().getPath());
+                    saveFolderRoot.resolve(Seismic.MOD_ID).resolve("client").resolve(dim.identifier().getPath()) :
+                    saveFolderRoot.resolve(Seismic.MOD_ID).resolve("client").resolve(minecraft.getCurrentServer().ip).resolve(dim.identifier().getPath());
 
             CompletableFuture.runAsync(() -> {
                 MapStorage.saveToFolder(map, dimSubfolder);
@@ -85,7 +85,7 @@ public class SeismicClient implements ClientModInitializer {
                 minecraft.gameDirectory.toPath();
 
         try {
-            Path seismicDir = saveFolderRoot.resolve(Seismic.MOD_ID);
+            Path seismicDir = saveFolderRoot.resolve(Seismic.MOD_ID).resolve("client");
             Files.createDirectories(seismicDir);
             for (Path dimDir : Files.list(seismicDir).toList()) {
                 String dimDirName = dimDir.getFileName().toString();

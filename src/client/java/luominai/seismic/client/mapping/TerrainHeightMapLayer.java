@@ -16,7 +16,7 @@ public class TerrainHeightMapLayer extends MapLayer {
     public int getColor(int x, int z, ChunkScan scan, int cameraY) {
         Floor floor = scan.getFloor(x, cameraY, z);
         if (floor == null) { return ARGB.color(0, 0,0 ,0); }
-        int band = (floor.height - scan.minY) / blocksPerBand + 4;
+        int band = (floor.height - scan.minY) / blocksPerBand + 8;
         int numColors = (scan.maxY - scan.minY) / blocksPerBand;
         int value = minValue + ((maxValue - minValue) / numColors * band);
         return ARGB.color(255, value, value, value);

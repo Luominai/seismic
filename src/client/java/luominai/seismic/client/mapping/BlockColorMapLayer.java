@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class BlockColorMapLayer extends MapLayer{
+    public static int seaLevel = 63;
 
     @Override
     public int getColor(int x, int z, ChunkScan scan, int cameraY) {
@@ -22,10 +23,22 @@ public class BlockColorMapLayer extends MapLayer{
             return ARGB.white(255);
         }
         if (floor.block == Blocks.GRASS_BLOCK.defaultBlockState()) {
-            return floor.biome.value().getGrassColor(x, z);
+            if (floor.biome.value().coldEnoughToSnow(
+                    new BlockPos(scan.pos.getBlockX(x), floor.height, scan.pos.getBlockZ(z)),
+                    seaLevel
+            )) {
+                return ARGB.color(255, Blocks.SNOW.defaultMapColor().col);
+            }
+            return ARGB.color(255, floor.biome.value().getGrassColor(x, z));
         }
         if (floor.block == Blocks.WATER.defaultBlockState()) {
-            return floor.biome.value().getWaterColor();
+            if (floor.biome.value().coldEnoughToSnow(
+                    new BlockPos(scan.pos.getBlockX(x), floor.height, scan.pos.getBlockZ(z)),
+                    seaLevel
+            )) {
+                return ARGB.color(255, Blocks.ICE.defaultMapColor().col);
+            }
+            return ARGB.color(255, floor.biome.value().getWaterColor());
         }
         return ARGB.color(255, floor.block.getBlock().defaultMapColor().col);
     }

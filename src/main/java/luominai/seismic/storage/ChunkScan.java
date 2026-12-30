@@ -115,7 +115,7 @@ public class ChunkScan {
         tag.putInt("minY", scan.minY);
         tag.putInt("maxY", scan.maxY);
         tag.putInt("status", scan.status.getIndex());
-
+        tag.putString("dim", scan.dim.identifier().toString());
         ListTag colList = new ListTag();
         for (List<Floor> col : scan.columns) {
             ListTag floors = new ListTag();
@@ -124,7 +124,6 @@ public class ChunkScan {
             }
             colList.add(floors);
         }
-        tag.putString("dim", scan.dim.identifier().toString());
         tag.put("columns", colList);
         return tag;
     }

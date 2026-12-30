@@ -26,6 +26,13 @@ public class ChunkStatusTasksMixin {
     // but the chunk's ChunkStatus isn't updated until later in ChunkPyramid / ChunkStep
     // injecting into those classes seems inconvenient so I'm sticking with this
 
+    // NoiseBasedChunkGenerator line 259 creates a carving mask.
+    // The carving mask has a function the determines if a block should be carved or not.
+    // We can store this information and use it to hide carvers to reduce clutter in underground caves
+
+    // ChunkTerrainBuilder line 69 gets a carving column from the mask.
+    // the column has a isCarved function
+
     @Inject(at = @At("TAIL"), method = "buildTerrain")
     private static void readTerrain(WorldGenContext context, ChunkStep step, StaticCache2D<GenerationChunkHolder> chunks, ChunkAccess chunk, CallbackInfoReturnable<CompletableFuture<ChunkAccess>> cir) throws ExecutionException, InterruptedException {
         ResourceKey<Level> dim = context.level().dimension();
@@ -34,4 +41,13 @@ public class ChunkStatusTasksMixin {
         storage.put(chunk.getPos(), scan);
         ChunkStorage.save(scan, ChunkStorage.getStorageDir(dim));
     }
+
+//    @Inject(at = @At("TAIL"), method = "generateFeatures")
+//    private static void readTerrain(WorldGenContext context, ChunkStep step, StaticCache2D<GenerationChunkHolder> chunks, ChunkAccess chunk, CallbackInfoReturnable<CompletableFuture<ChunkAccess>> cir) throws ExecutionException, InterruptedException {
+//        ResourceKey<Level> dim = context.level().dimension();
+//        ChunkScan scan = Seismic.getScanner(dim).scanChunk(cir.getReturnValue().get(), ChunkStatus.TERRAIN, dim);
+//        ChunkStorage storage = Seismic.getChunkStorage(dim);
+//        storage.put(chunk.getPos(), scan);
+//        ChunkStorage.save(scan, ChunkStorage.getStorageDir(dim));
+//    }
 }

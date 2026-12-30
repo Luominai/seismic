@@ -24,6 +24,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
@@ -83,6 +84,7 @@ public class MapScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor guiGraphics) {
         super.extractBackground(guiGraphics);
+        guiGraphics.fillGradient(0, 0, width, height, ARGB.black(255), ARGB.black(255));
         drawMap(guiGraphics);
         drawPlayer(guiGraphics);
         drawLandmarks(guiGraphics);

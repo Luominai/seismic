@@ -1,11 +1,13 @@
 package luominai.seismic.storage;
 
 import luominai.seismic.Seismic;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -41,7 +43,8 @@ public class ChunkStorage extends HashMap<ChunkPos, ChunkScan> {
                     ChunkScan scan = ChunkScan.fromNbt(NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()));
                     storage.put(scan.pos, scan);
                 } catch (IOException e) {
-                    throw new RuntimeException(e);
+                    Seismic.LOGGER.error("error loading %s". formatted(file.getFileName()));
+//                    throw new RuntimeException(e);
                 }
             });
         } catch (IOException e) {
@@ -50,6 +53,9 @@ public class ChunkStorage extends HashMap<ChunkPos, ChunkScan> {
         return storage;
     }
     public static Path getStorageDir(ResourceKey<Level> dim) {
-        return Seismic.server.getServerDirectory().resolve(Seismic.MOD_ID).resolve("server").resolve(dim.identifier().getPath());
+        return Seismic.server.getWorldPath(LevelResource.ROOT).normalize()
+                .resolve(Seismic.MOD_ID)
+                .resolve("server")
+                .resolve(dim.identifier().getPath());
     }
 }
