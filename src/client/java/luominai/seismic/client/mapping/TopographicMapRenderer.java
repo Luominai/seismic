@@ -7,7 +7,8 @@ public class TopographicMapRenderer extends MapRenderer{
     public TopographicMapRenderer() {
         super(List.of(
                 new TerrainHeightMapLayer(),
-                new FluidColorMapLayer(),
+//                new FluidColorMapLayer(),
+                new BlockColorMapLayer(),
                 new TerrainContoursMapLayer()
         ));
     }

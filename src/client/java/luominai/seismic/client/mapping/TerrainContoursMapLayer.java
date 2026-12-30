@@ -5,7 +5,7 @@ import luominai.seismic.storage.Floor;
 import net.minecraft.util.ARGB;
 
 public class TerrainContoursMapLayer extends MapLayer {
-    int borderColor = ARGB.color(255, 160, 160, 160);
+    int borderColor = ARGB.color(255, 128, 128, 128);
     int blocksPerBand = 16;
     public static int[][] neighbors = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} };
 
