@@ -83,7 +83,7 @@ public class Seismic implements ModInitializer {
                 scan = storage.get(pos);
             }
             else {
-                scan = getScanner(packet.dim).scanChunk(pos.x(), pos.z());
+                scan = getScanner(packet.dim).scanChunk(pos.x(), pos.z(), packet.dim);
                 storage.put(pos, scan);
                 ChunkStorage.save(scan, ChunkStorage.getStorageDir(packet.dim));
             }

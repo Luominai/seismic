@@ -29,7 +29,7 @@ public class ChunkStatusTasksMixin {
     @Inject(at = @At("TAIL"), method = "buildTerrain")
     private static void readTerrain(WorldGenContext context, ChunkStep step, StaticCache2D<GenerationChunkHolder> chunks, ChunkAccess chunk, CallbackInfoReturnable<CompletableFuture<ChunkAccess>> cir) throws ExecutionException, InterruptedException {
         ResourceKey<Level> dim = context.level().dimension();
-        ChunkScan scan = Seismic.getScanner(dim).scanChunk(cir.getReturnValue().get(), ChunkStatus.TERRAIN);
+        ChunkScan scan = Seismic.getScanner(dim).scanChunk(cir.getReturnValue().get(), ChunkStatus.TERRAIN, dim);
         ChunkStorage storage = Seismic.getChunkStorage(dim);
         storage.put(chunk.getPos(), scan);
         ChunkStorage.save(scan, ChunkStorage.getStorageDir(dim));

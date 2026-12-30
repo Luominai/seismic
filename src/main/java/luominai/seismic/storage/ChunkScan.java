@@ -1,11 +1,19 @@
 package luominai.seismic.storage;
 
 import io.netty.buffer.ByteBuf;
+import luominai.seismic.Seismic;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -15,14 +23,15 @@ import java.util.List;
 
 public class ChunkScan {
     public List<List<Floor>> columns = new ArrayList<>(256);
-    public static final StreamCodec<ByteBuf, ChunkScan> STREAM_CODEC = StreamCodec.of(ChunkScan::encode, ChunkScan::decode);
+    public static final StreamCodec<RegistryFriendlyByteBuf, ChunkScan> STREAM_CODEC = StreamCodec.of(ChunkScan::encode, ChunkScan::decode);
     public ChunkPos pos;
     public int minY;
     public int maxY;
     public int height;
     public ChunkStatus status;
+    public ResourceKey<Level> dim;
 
-    public ChunkScan(ChunkPos pos, int minY, int maxY, ChunkStatus status) {
+    public ChunkScan(ChunkPos pos, int minY, int maxY, ChunkStatus status, ResourceKey<Level> dim) {
         for (int i = 0; i < 256; i++) {
             columns.add(new ArrayList<>());
         }
@@ -31,12 +40,13 @@ public class ChunkScan {
         this.maxY = maxY;
         this.height = maxY - minY + 1;
         this.status = status;
+        this.dim = dim;
     }
 
     public List<Floor> getColumn(int x, int z) { return columns.get((x << 4) + z); }
     public void setColumn(int x, int z, List<Floor> column) { columns.set((x << 4) + z, column); }
-    public void setBlock(int x, int y, int z, BlockState block) {
-        getColumn(x, z).add(new Floor(y, block));
+    public void setBlock(int x, int y, int z, BlockState block, Holder<Biome> biome) {
+        getColumn(x, z).add(new Floor(y, block, biome, dim));
     }
     public Floor getFloor(int x, int y, int z) {
         int floorIndex = getFloorIndex(x, y, z);
@@ -72,23 +82,24 @@ public class ChunkScan {
         }
     }
 
-    public static void encode(ByteBuf buf, ChunkScan scan) {
+    public static void encode(RegistryFriendlyByteBuf buf, ChunkScan scan) {
         ByteBufCodecs.VAR_LONG.encode(buf, scan.pos.pack());
         ByteBufCodecs.VAR_INT.encode(buf, scan.minY);
         ByteBufCodecs.VAR_INT.encode(buf, scan.maxY);
         ByteBufCodecs.VAR_INT.encode(buf, scan.status.getIndex());
+        ResourceKey.streamCodec(Registries.DIMENSION).encode(buf, scan.dim);
         for (List<Floor> column : scan.columns) {
             Floor.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buf, column);
         }
 
     }
-    public static ChunkScan decode(ByteBuf buf) {
+    public static ChunkScan decode(RegistryFriendlyByteBuf buf) {
         ChunkScan scan = new ChunkScan(
                 ChunkPos.unpack(ByteBufCodecs.VAR_LONG.decode(buf)),
                 ByteBufCodecs.VAR_INT.decode(buf),
                 ByteBufCodecs.VAR_INT.decode(buf),
-                ChunkStatus.getStatusList().get(ByteBufCodecs.VAR_INT.decode(buf))
-
+                ChunkStatus.getStatusList().get(ByteBufCodecs.VAR_INT.decode(buf)),
+                ResourceKey.streamCodec(Registries.DIMENSION).decode(buf)
         );
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
@@ -113,6 +124,7 @@ public class ChunkScan {
             }
             colList.add(floors);
         }
+        tag.putString("dim", scan.dim.identifier().toString());
         tag.put("columns", colList);
         return tag;
     }
@@ -121,7 +133,17 @@ public class ChunkScan {
                 new ChunkPos(tag.getIntOr("x", 0), tag.getIntOr("z", 0)),
                 tag.getIntOr("minY", -64),
                 tag.getIntOr("maxY", 319),
-                ChunkStatus.getStatusList().get(tag.getIntOr("status", 0))
+                ChunkStatus.getStatusList().get(tag.getIntOr("status", 0)),
+                Seismic.server.registryAccess()
+                        .lookupOrThrow(Registries.DIMENSION)
+                        .getOrThrow(
+                                ResourceKey.create(
+                                        Registries.DIMENSION, Identifier.parse(
+                                                tag.getStringOr("dim", "minecraft:overworld")
+                                        )
+                                )
+                        )
+                        .key()
         );
         ListTag columns = tag.getListOrEmpty("columns");
         for (int i = 0; i < columns.size(); i++) {

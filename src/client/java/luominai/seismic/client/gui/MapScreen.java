@@ -7,6 +7,7 @@ import luominai.seismic.client.SeismicClient;
 import luominai.seismic.client.mapping.MapRenderer;
 import luominai.seismic.client.mapping.TopographicMapRenderer;
 import luominai.seismic.client.storage.MapChunk;
+import luominai.seismic.storage.Floor;
 import luominai.seismic.storage.Landmark;
 import luominai.seismic.client.storage.MapStorage;
 import net.minecraft.client.Minecraft;
@@ -39,7 +40,7 @@ import java.util.List;
 public class MapScreen extends Screen {
     public static final int PLAYER_ROTATION_STEPS = 16;
     LocalPlayer player = Minecraft.getInstance().player;
-    double blocksPerPixel = 1;
+    double blocksPerPixel = 2.25;
     double cameraWorldX = player.getX();
     double cameraWorldY = player.level().canSeeSky(player.blockPosition()) ? Integer.MAX_VALUE : player.getY() + 8;
     double cameraWorldZ = player.getZ();
@@ -178,19 +179,17 @@ public class MapScreen extends Screen {
         BlockPos blockPos = new BlockPos((int) hoveredWorldX, (int) cameraWorldY, (int) hoveredWorldZ);
         ChunkPos chunkPos = ChunkPos.containing(blockPos);
         ChunkPos regionPos = new ChunkPos(chunkPos.getRegionX(), chunkPos.getRegionZ());
-        int worldY = map.getHeight(blockPos);
-        String blockName = String.valueOf(BuiltInRegistries.BLOCK.getKey(map.getBlock(blockPos).getBlock()));
+        Floor floor = map.getFloor(blockPos);
+        int worldY = floor == null ? Integer.MIN_VALUE : floor.height;
+        String blockName = floor == null ? "" : String.valueOf(BuiltInRegistries.BLOCK.getKey(map.getBlock(blockPos).getBlock()));
+        String biomeName = floor == null ? "" : floor.biome.getRegisteredName();
 
         guiGraphics.pose().pushMatrix();
-        if (worldY == Integer.MIN_VALUE) {
-            guiGraphics.centeredText(Minecraft.getInstance().font, "[%s, ?, %s]".formatted(blockPos.getX(), blockPos.getZ()), width / 2, 0, 0xFFFFFFFF);
-        }
-        else {
-            guiGraphics.centeredText(Minecraft.getInstance().font, "[%s, %s, %s]".formatted(blockPos.getX(), worldY, blockPos.getZ()), width / 2, 0, 0xFFFFFFFF);
-        }
+        guiGraphics.centeredText(Minecraft.getInstance().font, "[%s, %s, %s]".formatted(blockPos.getX(), worldY == Integer.MIN_VALUE ? "?" : worldY , blockPos.getZ()), width / 2, 0, 0xFFFFFFFF);
         guiGraphics.centeredText(Minecraft.getInstance().font, chunkPos.toString(), width / 2, 12, 0xFFFFFFFF);
         guiGraphics.centeredText(Minecraft.getInstance().font, regionPos.toString(), width / 2, 24, 0xFFFFFFFF);
         guiGraphics.centeredText(Minecraft.getInstance().font, blockName, width / 2, 36, 0xFFFFFFFF);
+        guiGraphics.centeredText(Minecraft.getInstance().font, biomeName, width / 2, 48, 0xFFFFFFFF);
         guiGraphics.pose().popMatrix();
     }
     public void bake(GpuTexture atlus, MapChunk chunk) {

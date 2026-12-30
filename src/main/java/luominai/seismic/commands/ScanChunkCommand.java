@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 
 public class ScanChunkCommand {
     public static void run(ServerLevel level, int x1, int z1) {
-        ChunkScan data = Seismic.getScanner(level.dimension()).scanChunk(x1, z1);
+        ChunkScan data = Seismic.getScanner(level.dimension()).scanChunk(x1, z1, level.dimension());
         ChunkScanS2CPacket packet = new ChunkScanS2CPacket(data, level.dimension());
         for (ServerPlayer player : PlayerLookup.level(level)) {
             ServerPlayNetworking.send(player, packet);
