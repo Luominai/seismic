@@ -5,7 +5,8 @@ import luominai.seismic.storage.Floor;
 import net.minecraft.util.ARGB;
 
 public class TerrainContoursMapLayer extends MapLayer {
-    int borderColor = ARGB.color(255, 128, 128, 128);
+    int majorContourColor = ARGB.color(255, 64, 64, 64);
+    int minorContourColor = ARGB.color(255, 192, 192, 192);
     int blocksPerBand = 16;
     public static int[][] neighbors = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} };
 
@@ -17,7 +18,10 @@ public class TerrainContoursMapLayer extends MapLayer {
             if (!outOfBounds(x + dx, z + dz)) {
                 Floor neighbor = scan.getFloor(x + dx, cameraY, z + dz);
                 if (shouldHaveBorder(floor, neighbor, scan)) {
-                    return borderColor;
+                    if (shouldUseMajorBorder(floor, neighbor, scan)) {
+                        return majorContourColor;
+                    }
+                    return minorContourColor;
                 }
             }
         }
@@ -27,10 +31,14 @@ public class TerrainContoursMapLayer extends MapLayer {
     public boolean outOfBounds(int x, int z) { return x < 0 || x > 15 || z < 0 || z > 15; }
     public boolean shouldHaveBorder(Floor center, Floor neighbor, ChunkScan scan) {
         if (neighbor == null) { return false; }
-        // this pixel is the outer border of a non-null band
         if (center == null) { return false; }
         boolean bandChanged = (center.height - scan.minY) / blocksPerBand != (neighbor.height - scan.minY) / blocksPerBand;
         boolean solidityChanged = (center.block.getFluidState() != neighbor.block.getFluidState());
         return bandChanged || solidityChanged;
+    }
+    public boolean shouldUseMajorBorder(Floor center, Floor neighbor, ChunkScan scan) {
+        int band = (center.height - scan.minY) / blocksPerBand;
+        boolean neighborIsHigher = center.height < neighbor.height;
+        return Math.floorMod(band, 3) == 1 && neighborIsHigher;
     }
 }
