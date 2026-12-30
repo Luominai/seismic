@@ -16,11 +16,8 @@ public class MapChunk {
     public boolean isDirty = false;
     public boolean isDrawn = false;
     public ChunkPos pos;
-    public int highestY = Integer.MIN_VALUE;
-    public BitSet signature;
-    public int upper;
-    public int lower;
-    public boolean isBaking = false;
+    public int upper = Integer.MIN_VALUE;
+    public int lower = Integer.MAX_VALUE;
 
     public MapChunk(ChunkPos pos) {
         this.pos = pos;

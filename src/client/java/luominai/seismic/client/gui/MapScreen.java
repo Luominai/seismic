@@ -1,8 +1,11 @@
 package luominai.seismic.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import luominai.seismic.Seismic;
 import luominai.seismic.client.SeismicClient;
+import luominai.seismic.client.mapping.MapRenderer;
+import luominai.seismic.client.mapping.TopographicMapRenderer;
 import luominai.seismic.client.storage.MapChunk;
 import luominai.seismic.storage.Landmark;
 import luominai.seismic.client.storage.MapStorage;
@@ -16,16 +19,13 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
-import java.util.BitSet;
 import java.util.List;
 
 /**
@@ -47,11 +47,12 @@ public class MapScreen extends Screen {
     MapStorage map = SeismicClient.getMap(dim);
     double hoveredWorldX;
     double hoveredWorldZ;
-    final static List<Double> resolutions = new ArrayList<>(List.of(
-            0.1074d, 0.1342d, 0.1678d, 0.2097d, 0.2621d, 0.32768d, 0.4096d, 0.512d, 0.64d, 0.8d, 1d, 1.25d, 2.25d, 3.35d, 5.0625d
+    List<Double> resolutions = new ArrayList<>(List.of(
+            0.1074d, 0.1342d, 0.1678d, 0.2097d, 0.2621d, 0.32768d, 0.4096d, 0.512d, 0.64d, 0.8d, 1d, 1.25d, 2.25d, 3.35d, 5.0625d, 6.328125d
     ));
     boolean cameraYChanged = false;
-    OptionInstance<Integer> cameraY = new OptionInstance<>(
+    public MapRenderer renderer = new TopographicMapRenderer();
+    OptionInstance<Integer> cameraYSlider = new OptionInstance<>(
             "options.seismic.cameraY",
             OptionInstance.cachedConstantTooltip(Component.literal("changes the cameraY")),
             (caption, value) -> Options.genericValueLabel(caption, Component.literal("y=%s".formatted(value))),
@@ -63,20 +64,12 @@ public class MapScreen extends Screen {
                 Seismic.LOGGER.info("y=%s".formatted(newValue));
             }
     );
-
-    // if i enter a world and immediately open the map, mousedDragged gets called when I move my mouse
-    // If i left click before opening the map, it works normally. something is not releasing the mouse correctly
-    // also isDragging is always false
-    // so this is happening because setDragging is only called on mouse click / release.
-    // but mouse click has a short circuit where if there are no gui event listeners at the click location,
-    // it returns before updating dragged. so i guess we need to add a gui event listener?
-    // or we could just track dragged ourselves.
     boolean isDragging = false;
 
     public MapScreen() {
         super(Component.literal("Skyview Map"));
 //        addRenderableWidget(new CloseButton(this));
-        addRenderableWidget(cameraY.createButton(Minecraft.getInstance().options, 0, 60, 300));
+        addRenderableWidget(cameraYSlider.createButton(Minecraft.getInstance().options, 0, 60, 300));
     }
 
     @Override
@@ -98,13 +91,14 @@ public class MapScreen extends Screen {
         guiGraphics.pose().scale((float) (1 / blocksPerPixel), (float) (1 / blocksPerPixel));
         // draw texture
         map.forEach((rPos, region) -> {
-            // when a chunk is baked, it stores a signature corresponding to the indexes of the displayed floors.
-            // when highestY changes, recalculate this signature. if the signature changes, we must rebake
-
+            // when a chunk is baked, it stores an upper and lower bound. if the cameraY moves outside of these bounds,
+            // the chunk must be rebaked.
+            // The upper / lower bounds are Integer.MAX_VALUE / Integer.MIN_VALUE by default,
+            // so if they've never been baked, this will bake them
             region.values().forEach(chunk -> {
                 int cameraY = (int) cameraWorldY;
                 if (cameraY > chunk.upper || cameraY < chunk.lower) {
-                    SeismicClient.bake(region.textureResources.texture(), chunk, dim, cameraY, (int) player.getY());
+                    bake(region.textureResources.texture(), chunk);
                 }
             });
             guiGraphics.blit(
@@ -141,13 +135,11 @@ public class MapScreen extends Screen {
         );
         guiGraphics.pose().popMatrix();
     }
-
     public void drawLandmarks(GuiGraphicsExtractor guiGraphics) {
         map.landmarks.forEach((landmark -> {
             drawLandmark(guiGraphics, landmark);
         }));
     }
-
     public void drawLandmark(GuiGraphicsExtractor guiGraphics, Landmark landmark) {
         guiGraphics.pose().pushMatrix();
         guiGraphics.pose().translate((float) (width / 2.0), (float) (height / 2.0));
@@ -165,7 +157,6 @@ public class MapScreen extends Screen {
         );
         guiGraphics.pose().popMatrix();
     }
-
     public void drawCoordinates(GuiGraphicsExtractor guiGraphics) {
         // don't update hovered coords while dragging to prevent flickering
         if (!isDragging) {
@@ -190,7 +181,11 @@ public class MapScreen extends Screen {
         guiGraphics.centeredText(Minecraft.getInstance().font, blockName, width / 2, 36, 0xFFFFFFFF);
         guiGraphics.pose().popMatrix();
     }
-
+    public void bake(GpuTexture atlus, MapChunk chunk) {
+        chunk.pixels = renderer.getTexture(chunk.scan, (int) cameraWorldY);
+        MapChunk.calculateBounds(chunk, (int) cameraWorldY);
+        MapChunk.uploadImage(chunk, atlus);
+    }
     // get the world distance between pos and our camera. convert to pixel distance, then align to coordinate grid
     public double worldXToScreenX(double worldX) { return ((worldX - cameraWorldX) / blocksPerPixel) + width / 2.0; }
     public double worldZToScreenZ(double worldZ) { return ((worldZ - cameraWorldZ) / blocksPerPixel) + height / 2.0; }

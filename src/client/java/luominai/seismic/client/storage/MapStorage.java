@@ -1,6 +1,7 @@
 package luominai.seismic.client.storage;
 
 import luominai.seismic.client.SeismicClient;
+import luominai.seismic.client.mapping.MapRenderer;
 import luominai.seismic.storage.Floor;
 import luominai.seismic.storage.Landmark;
 import net.minecraft.core.BlockPos;

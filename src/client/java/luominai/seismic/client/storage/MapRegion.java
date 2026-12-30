@@ -19,7 +19,6 @@ public class MapRegion extends HashMap<ChunkPos, MapChunk>{
     public Identifier textureLocation;
     public ChunkPos pos;
     public TextureResources textureResources;
-    public List<MapLayer> layers = new ArrayList<>();
 
     public MapRegion(ChunkPos pos) {
         this.pos = pos;

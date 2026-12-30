@@ -36,7 +36,6 @@ public class ChunkScan {
     public List<Floor> getColumn(int x, int z) { return columns.get((x << 4) + z); }
     public void setColumn(int x, int z, List<Floor> column) { columns.set((x << 4) + z, column); }
     public void setBlock(int x, int y, int z, BlockState block) {
-//        if (!getColumn(x, z).isEmpty() && block == getColumn(x, z).getLast().block) { return; }
         getColumn(x, z).add(new Floor(y, block));
     }
     public Floor getFloor(int x, int y, int z) {
@@ -53,6 +52,24 @@ public class ChunkScan {
             }
         }
         return -1;
+    }
+    public List<Floor> getFloors(int cameraY) {
+        List<Floor> floors = new ArrayList<>(256);
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                floors.add(getFloor(x, cameraY, z));
+            }
+        }
+        return floors;
+    }
+    public interface FloorConsumer { void accept(int x, int z, Floor floor); }
+    public void forEachFloor(FloorConsumer func, int cameraY) {
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                getFloor(x, cameraY, z);
+                func.accept(x, z, getFloor(x, cameraY, z));
+            }
+        }
     }
 
     public static void encode(ByteBuf buf, ChunkScan scan) {
