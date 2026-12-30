@@ -14,6 +14,7 @@ import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
@@ -53,9 +54,9 @@ public class MapScreen extends Screen {
     boolean cameraYChanged = false;
     public MapRenderer renderer = new TopographicMapRenderer();
     OptionInstance<Integer> cameraYSlider = new OptionInstance<>(
-            "options.seismic.cameraY",
+            "cameraY",
             OptionInstance.cachedConstantTooltip(Component.literal("changes the cameraY")),
-            (caption, value) -> Options.genericValueLabel(caption, Component.literal("y=%s".formatted(value))),
+            Options::genericValueLabel,
             new OptionInstance.IntRange(player.level().getMinY(), player.level().getMaxY()),
             player.level().getMaxY(),
             newValue -> {
@@ -69,7 +70,13 @@ public class MapScreen extends Screen {
     public MapScreen() {
         super(Component.literal("Skyview Map"));
 //        addRenderableWidget(new CloseButton(this));
-        addRenderableWidget(cameraYSlider.createButton(Minecraft.getInstance().options, 0, 60, 300));
+    }
+
+    @Override
+    protected void init() {
+        AbstractWidget slider = cameraYSlider.createButton(Minecraft.getInstance().options, 0, 0, 100);
+        slider.setY(height - slider.getHeight());
+        addRenderableWidget(slider);
     }
 
     @Override
@@ -79,6 +86,11 @@ public class MapScreen extends Screen {
         drawPlayer(guiGraphics);
         drawLandmarks(guiGraphics);
         drawCoordinates(guiGraphics);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
     }
 
     public void drawMap(GuiGraphicsExtractor guiGraphics) {
@@ -163,7 +175,7 @@ public class MapScreen extends Screen {
             hoveredWorldX = (int) screenXToWorldX(guiGraphics.mouseX());
             hoveredWorldZ = (int) screenZToWorldZ(guiGraphics.mouseY());
         }
-        BlockPos blockPos = new BlockPos((int) hoveredWorldX, Integer.MAX_VALUE, (int) hoveredWorldZ);
+        BlockPos blockPos = new BlockPos((int) hoveredWorldX, (int) cameraWorldY, (int) hoveredWorldZ);
         ChunkPos chunkPos = ChunkPos.containing(blockPos);
         ChunkPos regionPos = new ChunkPos(chunkPos.getRegionX(), chunkPos.getRegionZ());
         int worldY = map.getHeight(blockPos);
@@ -214,7 +226,7 @@ public class MapScreen extends Screen {
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
-        updateHover(mouseX, mouseY);
+//        updateHover(mouseX, mouseY);
         super.mouseMoved(mouseX, mouseY);
     }
 
@@ -247,7 +259,7 @@ public class MapScreen extends Screen {
 
     @Override
     public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
-        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.getChildAt(event.x(), event.y()).isEmpty()) {
             isDragging = true;
         }
         if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {

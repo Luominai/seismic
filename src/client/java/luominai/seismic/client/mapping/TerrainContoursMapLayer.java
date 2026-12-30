@@ -5,7 +5,7 @@ import luominai.seismic.storage.Floor;
 import net.minecraft.util.ARGB;
 
 public class TerrainContoursMapLayer extends MapLayer {
-    int borderColor = ARGB.color(255, 64, 64, 64);
+    int borderColor = ARGB.color(255, 160, 160, 160);
     int blocksPerBand = 16;
     public static int[][] neighbors = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} };
 
@@ -29,7 +29,8 @@ public class TerrainContoursMapLayer extends MapLayer {
         if (neighbor == null) { return false; }
         // this pixel is the outer border of a non-null band
         if (center == null) { return false; }
-        // this pixel is the outer border of a band increase
-        return (center.height - scan.minY) / blocksPerBand != (neighbor.height - scan.minY) / blocksPerBand;
+        boolean bandChanged = (center.height - scan.minY) / blocksPerBand != (neighbor.height - scan.minY) / blocksPerBand;
+        boolean solidityChanged = (center.block.getFluidState() != neighbor.block.getFluidState());
+        return bandChanged || solidityChanged;
     }
 }
