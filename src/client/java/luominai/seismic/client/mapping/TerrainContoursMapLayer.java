@@ -6,8 +6,8 @@ import net.minecraft.util.ARGB;
 
 public class TerrainContoursMapLayer extends MapLayer {
     int majorContourColor = ARGB.color(255, 64, 64, 64);
-    int minorContourColor = ARGB.color(255, 192, 192, 192);
-    int blocksPerBand = 16;
+    int minorContourColor = ARGB.color(255, 160, 160, 160);
+    int blocksPerBand = 8;
     public static int[][] neighbors = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} };
 
     @Override

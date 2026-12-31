@@ -51,7 +51,7 @@ public class MapScreen extends Screen {
     double hoveredWorldX;
     double hoveredWorldZ;
     List<Double> resolutions = new ArrayList<>(List.of(
-            0.1074d, 0.1342d, 0.1678d, 0.2097d, 0.2621d, 0.32768d, 0.4096d, 0.512d, 0.64d, 0.8d, 1d, 1.25d, 2.25d, 3.35d, 5.0625d, 6.328125d
+            0.1074d, 0.1342d, 0.1678d, 0.2097d, 0.2621d, 0.32768d, 0.4096d, 0.512d, 0.64d, 0.8d, 1d, 1.25d, 2.25d, 3.35d, 5.0625d, 6.3281d, 7.9910d, 9.8877d, 12.3596d, 15.4495d, 19.3119d, 24.1399d, 30.1749d, 37.7186d
     ));
     boolean cameraYChanged = false;
     public MapRenderer renderer = new TopographicMapRenderer();
