@@ -58,22 +58,26 @@ public class SeismicClient implements ClientModInitializer {
 		// This entrypoint is suitable for setting up client-specific logic, such as rendering.
         ClientPlayNetworking.registerGlobalReceiver(ChunkScanS2CPacket.ID, SeismicClient::handle);
         ClientTickEvents.END_CLIENT_TICK.register(SeismicClient::openMap);
-        ClientTickEvents.END_CLIENT_TICK.register(SeismicClient::exploreNearby);
+        ClientTickEvents.END_CLIENT_TICK.register(SeismicClient::exploreNearbyAsync);
         ClientChunkEvents.CHUNK_LOAD.register(SeismicClient::onChunkLoad);
         ClientPlayConnectionEvents.JOIN.register(SeismicClient::onJoin);
         ClientPlayConnectionEvents.DISCONNECT.register(SeismicClient::onDisconnect);
 	}
 
-    private static void exploreNearby(Minecraft minecraft) {
+    private static void exploreNearbyAsync(Minecraft minecraft) {
         if (minecraft.player == null || minecraft.level == null || minecraft.player.tickCount % 10 != 0) {
             return;
         }
+        CompletableFuture.runAsync(() -> exploreNearby(minecraft));
+    }
+
+    private static void exploreNearby(Minecraft minecraft) {
 //        BlockPos playerPos = minecraft.player.getOnPos();
         Vec3 playerEyePos = minecraft.player.getEyePosition();
         ResourceKey<Level> dim = minecraft.player.level().dimension();
         MapStorage map = getMap(dim);
         double height = playerEyePos.y;
-        int radius = 32;
+        int radius = 256;
         for (int x = (int) playerEyePos.x - radius; x < (int) playerEyePos.x + radius; x++) {
             for (int z = (int) playerEyePos.z - radius; z < (int) playerEyePos.z + radius; z++) {
                 ChunkPos chunkPos = new ChunkPos(x >> 4, z >> 4);
@@ -86,7 +90,7 @@ public class SeismicClient implements ClientModInitializer {
 
                     if (scan != null) {
                         Floor floor = scan.getFloor(relativeX, (int) playerEyePos.y, relativeZ);
-                        if (floor != null && !floor.isDiscovered && Math.abs(floor.height - height) < 16) {
+                        if (floor != null && !floor.isDiscovered) {
                             for (int dy = 0; dy < 4; dy++) {
                                 Vec3 blockPos = new Vec3(x, floor.height + dy, z);
                                 if (!minecraft.level.getBlockState(BlockPos.containing(blockPos)).isAir()) {
