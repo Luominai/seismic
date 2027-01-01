@@ -25,16 +25,18 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.util.ARGB;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -44,7 +46,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Supplier;
 
 public class SeismicClient implements ClientModInitializer {
     public static final KeyMapping OPEN_MAP = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.skyview.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_M, KeyMapping.Category.MISC));
@@ -57,10 +58,53 @@ public class SeismicClient implements ClientModInitializer {
 		// This entrypoint is suitable for setting up client-specific logic, such as rendering.
         ClientPlayNetworking.registerGlobalReceiver(ChunkScanS2CPacket.ID, SeismicClient::handle);
         ClientTickEvents.END_CLIENT_TICK.register(SeismicClient::openMap);
+        ClientTickEvents.END_CLIENT_TICK.register(SeismicClient::exploreNearby);
         ClientChunkEvents.CHUNK_LOAD.register(SeismicClient::onChunkLoad);
         ClientPlayConnectionEvents.JOIN.register(SeismicClient::onJoin);
         ClientPlayConnectionEvents.DISCONNECT.register(SeismicClient::onDisconnect);
 	}
+
+    private static void exploreNearby(Minecraft minecraft) {
+        if (minecraft.player == null || minecraft.level == null || minecraft.player.tickCount % 10 != 0) {
+            return;
+        }
+//        BlockPos playerPos = minecraft.player.getOnPos();
+        Vec3 playerEyePos = minecraft.player.getEyePosition();
+        ResourceKey<Level> dim = minecraft.player.level().dimension();
+        MapStorage map = getMap(dim);
+        double height = playerEyePos.y;
+        int radius = 32;
+        for (int x = (int) playerEyePos.x - radius; x < (int) playerEyePos.x + radius; x++) {
+            for (int z = (int) playerEyePos.z - radius; z < (int) playerEyePos.z + radius; z++) {
+                ChunkPos chunkPos = new ChunkPos(x >> 4, z >> 4);
+                int relativeX = Math.floorMod(x, 16);
+                int relativeZ = Math.floorMod(z, 16);
+                MapChunk chunk = map.getChunk(chunkPos);
+
+                if (chunk != null) {
+                    ChunkScan scan = map.getChunk(chunkPos) == null ? null : map.getChunk(chunkPos).scan;
+
+                    if (scan != null) {
+                        Floor floor = scan.getFloor(relativeX, (int) playerEyePos.y, relativeZ);
+                        if (floor != null && !floor.isDiscovered && Math.abs(floor.height - height) < 16) {
+                            for (int dy = 0; dy < 4; dy++) {
+                                Vec3 blockPos = new Vec3(x, floor.height + dy, z);
+                                if (!minecraft.level.getBlockState(BlockPos.containing(blockPos)).isAir()) {
+                                    continue;
+                                }
+                                BlockHitResult hit = minecraft.level.clip(new ClipContext(playerEyePos, blockPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, minecraft.player));
+                                if (hit.getType() == HitResult.Type.MISS) {
+                                    floor.isDiscovered = true;
+                                    chunk.isDirty = true;
+                                    Seismic.LOGGER.info("discovered %s %s %s".formatted(x, floor.height, z));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     private static void onDisconnect(ClientPacketListener clientPacketListener, Minecraft minecraft) {
         // save chunk data to disk

@@ -28,6 +28,7 @@ public class Floor {
     public Holder<Biome> biome;
     public ResourceKey<Level> dim;
     public boolean isCarved = false;
+    public boolean isDiscovered = false;
 
     public Floor(int height, BlockState block, Holder<Biome> biome, ResourceKey<Level> dim) {
         this.height = height;
@@ -42,6 +43,7 @@ public class Floor {
         ByteBufCodecs.holderRegistry(Registries.BIOME).encode(buf, floor.biome);
         ResourceKey.streamCodec(Registries.DIMENSION).encode(buf, floor.dim);
         ByteBufCodecs.BOOL.encode(buf, floor.isCarved);
+        ByteBufCodecs.BOOL.encode(buf, floor.isDiscovered);
     }
     public static Floor decode(RegistryFriendlyByteBuf buf) {
         Floor floor = new Floor(
@@ -51,6 +53,7 @@ public class Floor {
                 ResourceKey.streamCodec(Registries.DIMENSION).decode(buf)
         );
         floor.isCarved = ByteBufCodecs.BOOL.decode(buf);
+        floor.isDiscovered = ByteBufCodecs.BOOL.decode(buf);
         return floor;
     }
     public static CompoundTag toNbt(Floor floor) {
@@ -60,6 +63,7 @@ public class Floor {
         tag.putString("dim", floor.dim.identifier().toString());
         tag.putString("biome", floor.biome.unwrapKey().get().identifier().toString());
         tag.putBoolean("isCarved", floor.isCarved);
+        tag.putBoolean("isDiscovered", floor.isDiscovered);
         return tag;
     }
     public static Floor fromNbt(CompoundTag tag) {
@@ -76,8 +80,10 @@ public class Floor {
                     Identifier.parse(tag.getStringOr("biome", "minecraft:plains"))
                 ));
         boolean isCarved = tag.getBooleanOr("isCarved", false);
+        boolean isDiscovered = tag.getBooleanOr("isDiscovered", false);
         Floor floor = new Floor(height, block, biome, dim);
         floor.isCarved = isCarved;
+        floor.isDiscovered = isDiscovered;
         return floor;
     }
 }

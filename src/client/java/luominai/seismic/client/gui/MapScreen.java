@@ -112,7 +112,7 @@ public class MapScreen extends Screen {
             // so if they've never been baked, this will bake them
             region.values().forEach(chunk -> {
                 int cameraY = (int) cameraWorldY;
-                if (cameraY > chunk.upper || cameraY < chunk.lower) {
+                if (chunk.isDirty || cameraY > chunk.upper || cameraY < chunk.lower) {
                     bake(region.textureResources.texture(), chunk);
                 }
             });
@@ -186,6 +186,7 @@ public class MapScreen extends Screen {
         String blockName = floor == null ? "" : String.valueOf(BuiltInRegistries.BLOCK.getKey(map.getBlock(blockPos).getBlock()));
         String biomeName = floor == null ? "" : floor.biome.getRegisteredName();
         String isCarved = floor == null ? "" : floor.isCarved ? "carved" : "terrain";
+        String isDiscovered = floor == null ? "" : floor.isDiscovered ? "discovered" : "undiscovered";
 
         guiGraphics.pose().pushMatrix();
         guiGraphics.centeredText(Minecraft.getInstance().font, "[%s, %s, %s]".formatted(blockPos.getX(), worldY == Integer.MIN_VALUE ? "?" : worldY , blockPos.getZ()), width / 2, 0, 0xFFFFFFFF);
@@ -194,6 +195,7 @@ public class MapScreen extends Screen {
         guiGraphics.centeredText(Minecraft.getInstance().font, blockName, width / 2, 36, 0xFFFFFFFF);
         guiGraphics.centeredText(Minecraft.getInstance().font, biomeName, width / 2, 48, 0xFFFFFFFF);
         guiGraphics.centeredText(Minecraft.getInstance().font, isCarved, width / 2, 60, 0xFFFFFFFF);
+        guiGraphics.centeredText(Minecraft.getInstance().font, isDiscovered, width / 2, 72, 0xFFFFFFFF);
         guiGraphics.pose().popMatrix();
     }
     public void bake(GpuTexture atlus, MapChunk chunk) {

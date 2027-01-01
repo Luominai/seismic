@@ -30,7 +30,7 @@ public class BlockColorMapLayer extends MapLayer{
 
     @Override
     public int getColor(int x, int z, ChunkScan scan, int cameraY) {
-        Floor floor = scan.getFloor(x, cameraY, z);
+        Floor floor = scan.getDiscoveredFloor(x, cameraY, z);
         if (floor == null) {
             return ARGB.white(255);
         }

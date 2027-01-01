@@ -12,7 +12,7 @@ public class TerrainContoursMapLayer extends MapLayer {
 
     @Override
     public int getColor(int x, int z, ChunkScan scan, int cameraY) {
-        Floor floor = scan.getFloor(x, cameraY, z);
+        Floor floor = scan.getDiscoveredFloor(x, cameraY, z);
         for (int[] offset : neighbors) {
             int dx = offset[0], dz = offset[1];
             if (!outOfBounds(x + dx, z + dz)) {

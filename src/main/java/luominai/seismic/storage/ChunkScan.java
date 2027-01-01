@@ -46,11 +46,29 @@ public class ChunkScan {
     public List<Floor> getColumn(int x, int z) { return columns.get((x << 4) + z); }
     public void setColumn(int x, int z, List<Floor> column) { columns.set((x << 4) + z, column); }
     public void setBlock(int x, int y, int z, BlockState block, Holder<Biome> biome) {
-        getColumn(x, z).add(new Floor(y, block, biome, dim));
+        Floor floor = new Floor(y, block, biome, dim);
+        if (getColumn(x, z).isEmpty()) {
+            floor.isDiscovered = true;
+        }
+        getColumn(x, z).add(floor);
+    }
+    public Floor getDiscoveredFloor(int x, int y, int z) {
+        int floorIndex = getDiscoveredFloorIndex(x, y, z);
+        return floorIndex == -1 ? null : getColumn(Math.floorMod(x, 16), Math.floorMod(z, 16)).get(floorIndex);
     }
     public Floor getFloor(int x, int y, int z) {
         int floorIndex = getFloorIndex(x, y, z);
         return floorIndex == -1 ? null : getColumn(Math.floorMod(x, 16), Math.floorMod(z, 16)).get(floorIndex);
+    }
+    public int getDiscoveredFloorIndex(int x, int y, int z) {
+        List<Floor> column = getColumn(Math.floorMod(x, 16), Math.floorMod(z, 16));
+        for (int i = 0; i < column.size(); i++) {
+            Floor floor = column.get(i);
+            if (y >= floor.height && floor.isDiscovered) {
+                return i;
+            }
+        }
+        return -1;
     }
     public int getFloorIndex(int x, int y, int z) {
         List<Floor> column = getColumn(Math.floorMod(x, 16), Math.floorMod(z, 16));
@@ -91,7 +109,6 @@ public class ChunkScan {
         for (List<Floor> column : scan.columns) {
             Floor.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buf, column);
         }
-
     }
     public static ChunkScan decode(RegistryFriendlyByteBuf buf) {
         ChunkScan scan = new ChunkScan(

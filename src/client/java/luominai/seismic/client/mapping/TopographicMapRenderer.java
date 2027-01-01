@@ -9,7 +9,7 @@ public class TopographicMapRenderer extends MapRenderer{
                 new TerrainHeightMapLayer(),
 //                new FluidColorMapLayer(),
                 new BlockColorMapLayer(),
-                new CarverExclusionMapLayer(),
+//                new CarverExclusionMapLayer(),
                 new TerrainContoursMapLayer()
         ));
     }
