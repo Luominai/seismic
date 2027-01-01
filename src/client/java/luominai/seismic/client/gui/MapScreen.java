@@ -185,6 +185,7 @@ public class MapScreen extends Screen {
         int worldY = floor == null ? Integer.MIN_VALUE : floor.height;
         String blockName = floor == null ? "" : String.valueOf(BuiltInRegistries.BLOCK.getKey(map.getBlock(blockPos).getBlock()));
         String biomeName = floor == null ? "" : floor.biome.getRegisteredName();
+        String isCarved = floor == null ? "" : floor.isCarved ? "carved" : "terrain";
 
         guiGraphics.pose().pushMatrix();
         guiGraphics.centeredText(Minecraft.getInstance().font, "[%s, %s, %s]".formatted(blockPos.getX(), worldY == Integer.MIN_VALUE ? "?" : worldY , blockPos.getZ()), width / 2, 0, 0xFFFFFFFF);
@@ -192,6 +193,7 @@ public class MapScreen extends Screen {
         guiGraphics.centeredText(Minecraft.getInstance().font, regionPos.toString(), width / 2, 24, 0xFFFFFFFF);
         guiGraphics.centeredText(Minecraft.getInstance().font, blockName, width / 2, 36, 0xFFFFFFFF);
         guiGraphics.centeredText(Minecraft.getInstance().font, biomeName, width / 2, 48, 0xFFFFFFFF);
+        guiGraphics.centeredText(Minecraft.getInstance().font, isCarved, width / 2, 60, 0xFFFFFFFF);
         guiGraphics.pose().popMatrix();
     }
     public void bake(GpuTexture atlus, MapChunk chunk) {

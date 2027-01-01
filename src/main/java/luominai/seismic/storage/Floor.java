@@ -27,6 +27,7 @@ public class Floor {
     public BlockState block;
     public Holder<Biome> biome;
     public ResourceKey<Level> dim;
+    public boolean isCarved = false;
 
     public Floor(int height, BlockState block, Holder<Biome> biome, ResourceKey<Level> dim) {
         this.height = height;
@@ -40,14 +41,17 @@ public class Floor {
         ByteBufCodecs.VAR_INT.encode(buf, Block.getId(floor.block));
         ByteBufCodecs.holderRegistry(Registries.BIOME).encode(buf, floor.biome);
         ResourceKey.streamCodec(Registries.DIMENSION).encode(buf, floor.dim);
+        ByteBufCodecs.BOOL.encode(buf, floor.isCarved);
     }
     public static Floor decode(RegistryFriendlyByteBuf buf) {
-        return new Floor(
+        Floor floor = new Floor(
                 ByteBufCodecs.VAR_INT.decode(buf),
                 Block.stateById(ByteBufCodecs.VAR_INT.decode(buf)),
                 ByteBufCodecs.holderRegistry(Registries.BIOME).decode(buf),
                 ResourceKey.streamCodec(Registries.DIMENSION).decode(buf)
         );
+        floor.isCarved = ByteBufCodecs.BOOL.decode(buf);
+        return floor;
     }
     public static CompoundTag toNbt(Floor floor) {
         CompoundTag tag = new CompoundTag();
@@ -55,6 +59,7 @@ public class Floor {
         tag.putInt("block", Block.getId(floor.block));
         tag.putString("dim", floor.dim.identifier().toString());
         tag.putString("biome", floor.biome.unwrapKey().get().identifier().toString());
+        tag.putBoolean("isCarved", floor.isCarved);
         return tag;
     }
     public static Floor fromNbt(CompoundTag tag) {
@@ -70,6 +75,9 @@ public class Floor {
                     Registries.BIOME,
                     Identifier.parse(tag.getStringOr("biome", "minecraft:plains"))
                 ));
-        return new Floor(height, block, biome, dim);
+        boolean isCarved = tag.getBooleanOr("isCarved", false);
+        Floor floor = new Floor(height, block, biome, dim);
+        floor.isCarved = isCarved;
+        return floor;
     }
 }
