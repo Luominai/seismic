@@ -18,7 +18,7 @@ public class LandmarkOptionsWidget extends AbstractContainerWidget {
         super(x, y, 40, 80, Component.literal("Container"));
         this.screen = screen;
         widgets.add(new CreateWaypointButton(screen));
-        widgets.add(new CloseButton(screen));
+        widgets.add(new DeleteWaypointButton(screen));
         this.setX(x);
         this.setY(y);
     }

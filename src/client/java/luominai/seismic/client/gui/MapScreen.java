@@ -40,20 +40,20 @@ import java.util.List;
  */
 public class MapScreen extends Screen {
     public static final int PLAYER_ROTATION_STEPS = 16;
-    LocalPlayer player = Minecraft.getInstance().player;
-    double blocksPerPixel = 2.25;
-    double cameraWorldX = player.getX();
-    double cameraWorldY = player.level().canSeeSky(player.blockPosition()) ? Integer.MAX_VALUE : player.getY() + 8;
-    double cameraWorldZ = player.getZ();
-    Landmark hoveredLandmark = null;
-    ResourceKey<Level> dim = player.level().dimension();
-    MapStorage map = SeismicClient.getMap(dim);
-    double hoveredWorldX;
-    double hoveredWorldZ;
-    List<Double> resolutions = new ArrayList<>(List.of(
+    public LocalPlayer player = Minecraft.getInstance().player;
+    public double blocksPerPixel = 2.25;
+    public double cameraWorldX = player.getX();
+    public double cameraWorldY = player.level().canSeeSky(player.blockPosition()) ? Integer.MAX_VALUE : player.getY() + 8;
+    public double cameraWorldZ = player.getZ();
+    public Landmark hoveredLandmark = null;
+    public ResourceKey<Level> dim = player.level().dimension();
+    public MapStorage map = SeismicClient.getMap(dim);
+    public double hoveredWorldX;
+    public double hoveredWorldZ;
+    public List<Double> resolutions = new ArrayList<>(List.of(
             0.1074d, 0.1342d, 0.1678d, 0.2097d, 0.2621d, 0.32768d, 0.4096d, 0.512d, 0.64d, 0.8d, 1d, 1.25d, 2.25d, 3.35d, 5.0625d, 6.3281d, 7.9910d, 9.8877d, 12.3596d, 15.4495d, 19.3119d, 24.1399d, 30.1749d, 37.7186d
     ));
-    boolean cameraYChanged = false;
+    public boolean cameraYChanged = false;
     public MapRenderer renderer = new TopographicMapRenderer();
     OptionInstance<Integer> cameraYSlider = new OptionInstance<>(
             "cameraY",
@@ -68,7 +68,7 @@ public class MapScreen extends Screen {
             }
     );
     boolean isDragging = false;
-    LandmarkOptionsWidget landmarkOptions = new LandmarkOptionsWidget(this, 0,0);
+    public LandmarkOptionsWidget landmarkOptions = new LandmarkOptionsWidget(this, 0,0);
 
     public MapScreen() {
         super(Component.literal("Skyview Map"));
@@ -234,7 +234,9 @@ public class MapScreen extends Screen {
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
-        updateHover(mouseX, mouseY);
+        if (!landmarkOptions.isVisible()) {
+            updateHover(mouseX, mouseY);
+        }
         super.mouseMoved(mouseX, mouseY);
     }
 
@@ -272,19 +274,9 @@ public class MapScreen extends Screen {
             landmarkOptions.setVisible(false);
         }
         if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
-            if (hoveredLandmark != null) {
-                landmarkOptions.setX((int) event.x());
-                landmarkOptions.setY((int) event.y());
-                landmarkOptions.setVisible(true);
-            }
-            else {
-                map.landmarks.add(new Landmark(
-                        screenXToWorldX(event.x()),
-                        screenZToWorldZ(event.y()),
-                        Identifier.parse("textures/item/cookie.png"),
-                        16, 16
-                ));
-            }
+            landmarkOptions.setX((int) event.x());
+            landmarkOptions.setY((int) event.y());
+            landmarkOptions.setVisible(true);
         }
         return super.mouseClicked(event, doubleClick);
     }
