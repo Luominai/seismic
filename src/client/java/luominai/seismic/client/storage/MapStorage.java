@@ -64,7 +64,7 @@ public class MapStorage extends HashMap<ChunkPos, MapRegion> {
     public static MapStorage loadFromFolder(Path dir) {
         MapStorage map = new MapStorage();
         try {
-            Files.list(dir).forEach(file -> {
+            for (Path file : Files.list(dir).toList()) {
                 try {
                     CompoundTag nbt = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
                     MapRegion region = MapRegion.fromNbt(nbt);
@@ -72,7 +72,7 @@ public class MapStorage extends HashMap<ChunkPos, MapRegion> {
                 } catch (IOException e) {
                     throw new RuntimeException(e);
                 }
-            });
+            }
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

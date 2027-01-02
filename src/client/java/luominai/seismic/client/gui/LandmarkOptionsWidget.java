@@ -13,24 +13,22 @@ import java.util.List;
 public class LandmarkOptionsWidget extends AbstractContainerWidget {
     public List<AbstractWidget> widgets = new ArrayList<>();
     public MapScreen screen;
-    public int x;
-    public int y;
 
     public LandmarkOptionsWidget(MapScreen screen, int x, int y) {
         super(x, y, 40, 80, Component.literal("Container"));
         this.screen = screen;
+        widgets.add(new CreateWaypointButton(screen));
         widgets.add(new CloseButton(screen));
-        widgets.add(new CloseButton(screen));
-        this.x = x;
-        this.y = y;
+        this.setX(x);
+        this.setY(y);
     }
 
     @Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
         for (int i = 0; i < widgets.size(); i++) {
             AbstractWidget widget = widgets.get(i);
-            widget.setX(x);
-            widget.setY(y + 20 * i);
+            widget.setX(getX());
+            widget.setY(getY() + 20 * i);
             widget.extractRenderState(graphics);
         }
     }

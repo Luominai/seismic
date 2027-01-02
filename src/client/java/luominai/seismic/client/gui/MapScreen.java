@@ -68,6 +68,7 @@ public class MapScreen extends Screen {
             }
     );
     boolean isDragging = false;
+    LandmarkOptionsWidget landmarkOptions = new LandmarkOptionsWidget(this, 0,0);
 
     public MapScreen() {
         super(Component.literal("Skyview Map"));
@@ -79,6 +80,8 @@ public class MapScreen extends Screen {
         AbstractWidget slider = cameraYSlider.createButton(Minecraft.getInstance().options, 0, 0, 100);
         slider.setY(height - slider.getHeight());
         addRenderableWidget(slider);
+        landmarkOptions.setVisible(false);
+        addRenderableWidget(landmarkOptions);
     }
 
     @Override
@@ -231,7 +234,7 @@ public class MapScreen extends Screen {
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
-//        updateHover(mouseX, mouseY);
+        updateHover(mouseX, mouseY);
         super.mouseMoved(mouseX, mouseY);
     }
 
@@ -266,10 +269,13 @@ public class MapScreen extends Screen {
     public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.getChildAt(event.x(), event.y()).isEmpty()) {
             isDragging = true;
+            landmarkOptions.setVisible(false);
         }
         if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             if (hoveredLandmark != null) {
-                addRenderableWidget(new LandmarkOptionsWidget(this, (int) event.x(), (int) event.x()));
+                landmarkOptions.setX((int) event.x());
+                landmarkOptions.setY((int) event.y());
+                landmarkOptions.setVisible(true);
             }
             else {
                 map.landmarks.add(new Landmark(
